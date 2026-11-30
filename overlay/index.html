@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=1280">
 <meta name="robots" content="noindex, nofollow">
-<title>Liebe Sensei stream overlay</title>
+<title>ShadowStream overlay</title>
 <!--
   ShadowStream browser-widget overlay (23 Nov 2026, PC 2).
   Paste into ShadowStream → Alerts → widget URL:
@@ -26,6 +26,8 @@
   Starting-soon countdown (added 24 Nov 2026, PC 1): shows automatically in the 30 minutes before 7:00 PM IST and
   disappears at 7:00 ("LIVE NOW"). &cd=19:30 changes the time (IST), &cd=0 turns it off, &day=0 hides "PEAK DAY N",
   &cdtest=90 forces a 90-second countdown for testing.
+  Other channels (30 Nov 2026): https://liebesensei.github.io/overlay/?k=THEIR_KEY&ch=THEIR_CHANNEL_ID[&name=Their name]
+  gets English text, no automatic countdown (add &cd=19:00 for one in the phone's own time) and no Liebe labels.
   The page is transparent and draws only small boxes, so the game stays visible.
 -->
 <style>
@@ -134,7 +136,12 @@
   'use strict';
   const P = new URLSearchParams(location.search);
   const KEY = P.get('k') || '';
-  const CHANNEL = P.get('ch') || 'UCQwQP5w9J6kIuN7tw7f952A';
+  const LIEBE = 'UCQwQP5w9J6kIuN7tw7f952A';
+  const CHANNEL = P.get('ch') || LIEBE;
+  // 30 Nov 2026 (ShadowStream for every streamer): any other channel gets the English, no-countdown version.
+  // Liebe Sensei's own link (no &ch=) is unchanged. &lang=ml / &lang=en can force either text set.
+  const GENERIC = P.get('lang') ? P.get('lang') !== 'ml' : CHANNEL !== LIEBE;
+  const HOST = (P.get('name') || '').slice(0, 24).toUpperCase();
   const DEMO = P.get('demo') === '1' || P.get('demo') === '2';   // demo=2: no result typed (tests the auto-close)
   let goal = +P.get('goal') || 250;
   const SOUND = P.get('sound') !== '0';   // &sound=0 mutes the subscriber chime
@@ -246,7 +253,7 @@
     if (pred.open && /^[12]$/.test(text)) { vote(m.id, text === '1'); return; }
     if (!m.owner && m.id && !seen.has(m.id)) {
       seen.add(m.id); store.set('ls_seen', [...seen].slice(-5000));
-      toast(`👋 Welcome, ${esc(name)}!`, 'ആദ്യമായി വന്നതിന് നന്ദി · Ask WHY in chat!');
+      toast(`👋 Welcome, ${esc(name)}!`, GENERIC ? 'Thanks for coming · say hi in chat!' : 'ആദ്യമായി വന്നതിന് നന്ദി · Ask WHY in chat!');
     }
     if (text) chatLine(name, text, role);
   }
@@ -257,7 +264,7 @@
   function drawQueue() {
     $('playqueue').classList.toggle('on', playQueue.visible);
     document.body.classList.toggle('qon', playQueue.visible);
-    $('queuehead').textContent = `PLAY WITH SENSEI · ${playQueue.open ? 'OPEN' : 'CLOSED'} (${playQueue.players.length})`;
+    $('queuehead').textContent = `${GENERIC ? (HOST ? 'PLAY WITH ' + HOST : 'PLAY WITH ME') : 'PLAY WITH SENSEI'} · ${playQueue.open ? 'OPEN' : 'CLOSED'} (${playQueue.players.length})`;
     $('queuenames').textContent = playQueue.players.length ? playQueue.players.slice(0,5).map((p,i) => `${i+1}. ${p.name}`).join(' · ') : (playQueue.open ? 'Type !join to play' : 'Queue empty');
     $('queueparty').textContent = playQueue.party.length ? `IN THE PARTY: ${playQueue.party.join(' · ')}` : '';
     $('queueparty').style.display = playQueue.party.length ? '' : 'none';
@@ -306,9 +313,10 @@
   }
 
   /* ---------- starting-soon countdown (shows in the 30 min before 7:00 PM IST) ---------- */
-  const IST = 5.5 * 3600000;
+  // Liebe: India time. Others: the streamer's phone time (this page runs on their phone).
+  const IST = GENERIC ? -new Date().getTimezoneOffset() * 60000 : 5.5 * 3600000;
   const cdParam = P.get('cd');
-  const cdOff = cdParam === '0';
+  const cdOff = cdParam === '0' || (GENERIC && !/^\d{1,2}:\d{2}$/.test(cdParam || ''));   // others: only with &cd=HH:MM
   const [cdH, cdM] = /^\d{1,2}:\d{2}$/.test(cdParam || '') ? cdParam.split(':').map(Number) : [19, 0];
   const cd = { until: 0, timer: 0, manual: false, done: false };
   function istTarget() {                       // today's start time (IST) as a UTC timestamp
@@ -326,6 +334,7 @@
     const chatLabel = store.get('ls_cdlabel', '');
     if (chatLabel) return chatLabel;
     if (P.get('label')) return P.get('label').slice(0, 40);
+    if (GENERIC) return '';
     if (Date.now() + IST < Date.UTC(2026, 10, 29)) { const d = peakDay(); return d ? `PEAK DAY ${d}` : ''; }
     return 'RANKED • ROAD TO 120★';
   }
@@ -335,7 +344,7 @@
     drawLabel();
     $('cdlbl').textContent = 'STARTING SOON';
     const t = new Date(until + IST), hh = t.getUTCHours(), mm = t.getUTCMinutes();
-    $('cdml').textContent = `${(hh % 12) || 12}${mm ? ':' + String(mm).padStart(2, '0') : ''} ${hh < 12 ? 'AM' : 'PM'}-ന് തുടങ്ങും 🔥`;
+    $('cdml').textContent = `${(hh % 12) || 12}${mm ? ':' + String(mm).padStart(2, '0') : ''} ${hh < 12 ? 'AM' : 'PM'}${GENERIC ? ' · starting soon 🔥' : '-ന് തുടങ്ങും 🔥'}`;
     $('cdhi').style.display = '';
     $('cd').classList.remove('go', 'out'); $('cd').classList.add('on'); document.body.classList.add('cdon');
     clearInterval(cd.timer); cd.timer = setInterval(cdTick, 250); cdTick();
@@ -351,7 +360,7 @@
     const hide = () => { el.classList.add('out'); setTimeout(() => { el.classList.remove('on', 'out', 'go'); document.body.classList.remove('cdon'); }, 800); };
     if (!showGo) return hide();
     el.classList.add('go'); $('cdlbl').textContent = "LET'S GO!"; $('cdtime').textContent = 'LIVE NOW 🔥';
-    $('cdml').textContent = 'ഇനി തുടങ്ങാം! 🎮'; $('cdhi').style.display = 'none';
+    $('cdml').textContent = GENERIC ? "Let's play! 🎮" : 'ഇനി തുടങ്ങാം! 🎮'; $('cdhi').style.display = 'none';
     setTimeout(hide, 4000);
   }
   function cdAuto() {                          // runs once on load and every 20 s
