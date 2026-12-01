@@ -31,11 +31,12 @@
   The page is transparent and draws only small boxes, so the game stays visible.
 -->
 <style>
-  :root { --gold:#ffc61a; --gold2:#ffdf6e; --ink:#fff; --void:rgba(8,8,16,.82); --cyan:#5fe3ff; --red:#ff3b55; --green:#2fe07a; }
+  :root { --gold:#ffc61a; --gold2:#ffdf6e; --ink:#fff; --void:rgba(4,4,10,.95); --cyan:#5fe3ff; --red:#ff3b55; --green:#2fe07a; }
   html, body { margin:0; background:transparent; overflow:hidden; }
   body { font-family:"Exo 2","Segoe UI",Roboto,"Noto Sans Malayalam","Nirmala UI",sans-serif; color:var(--ink); }
   #root { position:relative; width:1280px; }
-  .box { position:absolute; background:var(--void); border-radius:12px; box-shadow:0 0 0 2px rgba(255,198,26,.55), 0 6px 18px rgba(0,0,0,.45); }
+  .box { position:absolute; background:var(--void); border-radius:12px; box-shadow:0 0 0 2px rgba(255,198,26,.9), 0 0 0 5px rgba(0,0,0,.55), 0 8px 24px rgba(0,0,0,.8); text-shadow:0 1px 3px #000; }
+  /* 1 Dec 2026 (user): boxes and alerts darker and more solid so they stay readable on bright game scenes */
 
   /* subscriber goal */
   #goal { left:8px; padding:6px 10px 7px; width:236px; font-size:15px; font-weight:700; letter-spacing:.3px; }
@@ -74,11 +75,12 @@
 
   /* pop-ups */
   #pop { position:absolute; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:8px; pointer-events:none; }
-  .toast { background:var(--void); border-radius:14px; padding:10px 22px 11px; text-align:center; box-shadow:0 0 0 2px var(--gold), 0 8px 26px rgba(0,0,0,.5); animation:pop .45s cubic-bezier(.2,1.4,.4,1) both; white-space:nowrap; }
+  .toast { background:rgba(3,3,8,.97); border-radius:14px; padding:10px 22px 11px; text-align:center; text-shadow:0 2px 4px #000; box-shadow:0 0 0 3px var(--gold), 0 0 0 7px rgba(0,0,0,.6), 0 10px 34px rgba(0,0,0,.9); animation:pop .45s cubic-bezier(.2,1.4,.4,1) both; white-space:nowrap; }
   .toast .h { font-size:22px; font-weight:900; color:var(--gold); }
   .toast .s { font-size:16px; margin-top:2px; }
-  .toast.sub { box-shadow:0 0 0 3px var(--red), 0 0 40px rgba(255,59,85,.6); padding:14px 34px; }
-  .toast.sub .h { font-size:30px; color:#fff; }
+  .toast.sub { background:linear-gradient(180deg,#14040a,#050207 70%); box-shadow:0 0 0 4px var(--red), 0 0 0 9px rgba(0,0,0,.7), 0 0 60px rgba(255,59,85,.75), 0 12px 40px rgba(0,0,0,.95); padding:16px 40px 18px; }
+  .toast.sub .h { font-size:34px; color:#fff; letter-spacing:.5px; }
+  .toast.sub .s { font-size:19px; color:var(--gold2); font-weight:700; }
   .toast.out { animation:out .4s ease both; }
   @keyframes pop { from { opacity:0; transform:scale(.6) translateY(-10px); } to { opacity:1; transform:none; } }
   @keyframes out { to { opacity:0; transform:translateY(-12px); } }
@@ -88,7 +90,7 @@
   body:not(.vert).cdon #pop { top:8px !important; }   /* keep welcome pop-ups above the card */
   #cd.on { display:flex; animation:fade .6s ease both; }
   #cd.out { animation:fadeout .8s ease both; }
-  #cd .card { text-align:center; padding:22px 54px 24px; border-radius:20px; background:var(--void); box-shadow:0 0 0 3px var(--gold), 0 0 60px rgba(255,198,26,.35); }
+  #cd .card { text-align:center; padding:22px 54px 24px; border-radius:20px; background:rgba(3,3,8,.96); box-shadow:0 0 0 3px var(--gold), 0 0 60px rgba(255,198,26,.35); }
   #cd .day { font-size:22px; font-weight:900; letter-spacing:3px; color:#111; background:var(--gold); display:inline-block; padding:3px 14px; border-radius:6px; }
   #cd .lbl { font-size:30px; font-weight:900; letter-spacing:4px; margin-top:10px; }
   #cd .time { font-size:118px; font-weight:900; line-height:1; color:var(--gold); font-variant-numeric:tabular-nums; text-shadow:0 0 30px rgba(255,198,26,.45); margin:6px 0 4px; }
