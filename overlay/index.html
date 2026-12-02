@@ -43,6 +43,14 @@
   #goal .row { display:flex; justify-content:space-between; }
   #goal .bar { margin-top:5px; height:8px; border-radius:6px; background:rgba(255,255,255,.15); overflow:hidden; }
   #goal .fill { height:100%; width:0; background:linear-gradient(90deg,var(--gold),var(--gold2)); transition:width 1.2s ease; }
+  /* 2 Dec 2026 (user: goal and chat were blocking the game): goal is a slim see-through strip, chat has no box */
+  #goal.box { background:rgba(4,4,10,.42); box-shadow:0 0 0 1px rgba(255,198,26,.6); padding:3px 8px 4px; width:236px; font-size:13px; }
+  #goal.box .row { text-shadow:0 1px 2px #000, 0 0 4px #000; white-space:nowrap; gap:8px; }
+  #pred.box { background:rgba(4,4,10,.62); }
+  #goal .bar { height:5px !important; margin-top:3px; }
+  #chat.box { background:none; box-shadow:none; padding:0; }
+  #chat .msg { -webkit-text-stroke:3px #000; paint-order:stroke fill; text-shadow:0 2px 4px rgba(0,0,0,.9); }
+  #chat .msg.old { opacity:.7; }
 
   /* chat */
   #chat { left:8px; width:300px; padding:8px 10px; display:flex; flex-direction:column; justify-content:flex-end; gap:5px; overflow:hidden; }
@@ -82,6 +90,10 @@
   .toast.sub .h { font-size:34px; color:#fff; letter-spacing:.5px; }
   .toast.sub .s { font-size:19px; color:var(--gold2); font-weight:700; }
   .toast.out { animation:out .4s ease both; }
+  /* 2 Dec 2026 (user): PREDICTION OPEN pop-up has no box, only outlined text, like the chat */
+  .toast.clean { background:none; box-shadow:none; }
+  .toast.clean .h, .toast.clean .s { -webkit-text-stroke:5px #000; paint-order:stroke fill; text-shadow:0 3px 6px rgba(0,0,0,.9); }
+  .toast.clean .s { font-weight:700; }
   @keyframes pop { from { opacity:0; transform:scale(.6) translateY(-10px); } to { opacity:1; transform:none; } }
   @keyframes out { to { opacity:0; transform:translateY(-12px); } }
 
@@ -234,10 +246,11 @@
     const el = document.createElement('div'); el.className = 'msg ' + (role || '');
     el.innerHTML = `<b>${esc(String(name).replace(/^@/, ''))}</b> ${esc(text)}`;
     box.appendChild(el);
-    while (box.children.length > 4) box.firstChild.remove();
+    while (box.children.length > 3) box.firstChild.remove();
+    setTimeout(() => { el.style.transition = 'opacity 1s'; el.style.opacity = 0; setTimeout(() => el.remove(), 1100); }, 25000);   // each line leaves after 25 s
     [...box.children].forEach((m, i, a) => m.classList.toggle("old", i < a.length - 2));
     clearTimeout(box._t); box.style.opacity = 1;
-    box._t = setTimeout(() => { box.style.transition = 'opacity 1.5s'; box.style.opacity = 0; setTimeout(() => { box.innerHTML = ''; box.style.opacity = 1; box.style.transition = ''; }, 1600); }, 90000);
+    box._t = setTimeout(() => { box.style.transition = 'opacity 1.5s'; box.style.opacity = 0; setTimeout(() => { box.innerHTML = ''; box.style.opacity = 1; box.style.transition = ''; }, 1600); }, 25000);
   }
   function handle(m) {
     const name = m.name.replace(/^@/, ''), text = (m.text || '').trim();
@@ -379,7 +392,7 @@
     $('pred').classList.add('on'); drawPred();
     clearInterval(pred.timer);
     pred.timer = setInterval(() => { const s = Math.max(0, Math.round((pred.until - Date.now()) / 1000)); $('ptime').textContent = s ? `⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : ''; if (!s) closePred(); }, 500);
-    toast('🔮 PREDICTION OPEN', 'Type 1 = WIN · 2 = LOSE', '', 4500);
+    toast('🔮 PREDICTION OPEN', 'Type 1 = WIN · 2 = LOSE', 'clean', 4500);
   }
   // One hide timer for the box, so an old timer never closes a newer prediction.
   let predHideT = 0;
