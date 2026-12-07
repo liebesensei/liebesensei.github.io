@@ -792,14 +792,16 @@ main section{padding-bottom:24px}
     const now = Date.now(), IST = 5.5 * 3600e3;
     const ist = new Date(now + IST);
     const day0 = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - IST;
-    const start = day0 + 19 * 3600e3, end = day0 + 22 * 3600e3;
     const dateKey = ist.toISOString().slice(0, 10);
+    // 6:30 PM test week (user, 7 Dec 2026): 8–14 Dec streams start at 6:30 PM IST, otherwise 7 PM
+    const hourOf = k => (k >= '2026-12-08' && k <= '2026-12-14') ? 18.5 : 19;
+    const start = day0 + hourOf(dateKey) * 3600e3, end = start + 3 * 3600e3;
     if (dateKey === '2026-12-05' || dateKey === '2026-12-06') {
       live.className = 'live is-next'; live.innerHTML = '<i></i>BACK LIVE 7 DEC · <b>7 PM IST</b>';
     } else if (now >= start && now < end) {
       live.className = 'live is-next'; live.innerHTML = '<i></i>STREAM TIME · <b>CHECK YOUTUBE</b>';
     } else {
-      let next = now < start ? start : start + 864e5;
+      let next = now < start ? start : (() => { const d1 = day0 + 864e5; return d1 + hourOf(new Date(d1 + IST).toISOString().slice(0, 10)) * 3600e3; })();
       const nextIst = new Date(next + IST).toISOString().slice(0, 10);
       if (nextIst === '2026-12-05' || nextIst === '2026-12-06') next = Date.UTC(2026, 11, 7, 19, 0) - IST;
       const s = Math.floor((next - now) / 1000);
