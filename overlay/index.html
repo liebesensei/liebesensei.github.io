@@ -22,6 +22,9 @@
     !label HAAT TRYOUTS set the gold label above the countdown (kept after reload); !label off = default
                         (default: "PEAK DAY N" until 28 Nov 2026, "RANKED • ROAD TO 120★" from 29 Nov)
     !queue next 4       call the next 1–4 players from the !join queue into the party (team code); !queue done clears it
+    !tipcard            show the tip QR card now; !tipcard off / !tipcard on for this stream
+  Tip card (7 Dec 2026, Liebe only): StreamDono QR (tip-qr.png) for 15 s, 10 min after load, then every 20 min.
+  &tip=0 turns it off, &tipmin=N changes the gap, &tiptest=1 shows it at load.
   &sound=0 mutes the subscriber chime.
   Starting-soon countdown (added 24 Nov 2026, PC 1): shows automatically in the 30 minutes before 7:00 PM IST and
   disappears at 7:00 ("LIVE NOW"). &cd=19:30 changes the time (IST), &cd=0 turns it off, &day=0 hides "PEAK DAY N",
@@ -117,6 +120,19 @@
   .vert #cd .day { font-size:32px; } .vert #cd .lbl { font-size:42px; } .vert #cd .time { font-size:170px; }
   .vert #cd .ml { font-size:38px; } .vert #cd .hi { font-size:30px; } .vert #cd.go .time { font-size:120px; }
 
+  /* tip card (7 Dec 2026, user): QR to the StreamDono page, 15 s every 20 min, same slot as the play queue */
+  #tip { right:12px; top:190px; display:none; align-items:center; gap:10px; padding:8px 12px 8px 8px; width:auto; }
+  #tip.on { display:flex; animation:in .35s ease both; }
+  #tip.out { animation:fadeout .6s ease both; }
+  #tip img { width:96px; height:96px; border-radius:6px; display:block; image-rendering:pixelated; }
+  #tip .h { font-size:17px; font-weight:900; color:var(--gold); white-space:nowrap; }
+  #tip .s { font-size:15px; font-weight:700; margin-top:3px; white-space:nowrap; }
+  #tip .s b { color:var(--cyan); }
+  #tip .x { font-size:12px; opacity:.75; margin-top:3px; white-space:nowrap; }
+  .vert #tip { top:694px; right:40px; gap:18px; padding:14px 22px 14px 14px; }
+  .vert #tip img { width:170px; height:170px; }
+  .vert #tip .h { font-size:32px; } .vert #tip .s { font-size:28px; } .vert #tip .x { font-size:22px; }
+
   #se { position:absolute; left:0; top:0; pointer-events:none; }
   #se iframe { border:0; background:transparent; transform-origin:0 0; }
   #status { position:absolute; right:8px; font-size:12px; opacity:.6; background:rgba(0,0,0,.5); padding:2px 6px; border-radius:6px; display:none; }
@@ -140,6 +156,7 @@
     <div class="res" id="pres"></div>
   </div>
   <div id="playqueue" class="box"><strong id="queuehead"></strong><div class="names" id="queuenames"></div><div class="party" id="queueparty" style="display:none"></div></div>
+  <div id="tip" class="box"><img src="tip-qr.png" alt=""><div><div class="h">☕ SUPPORT SENSEI</div><div class="s">Scan, or type <b>!tip</b> in chat</div><div class="x">Optional · നന്ദി 🙏</div></div></div>
   <div id="chat" class="box"></div>
   <div id="pop"></div>
   <div id="se"></div>
@@ -325,7 +342,33 @@
     else if (cmd === '!testsub' && subs != null) setSubs(subs + 1);   // test only: the next real check corrects the number
     else if (cmd === '!countdown') cdStart(Date.now() + (+arg > 0 ? +arg : 5) * 60000, true);
     else if (cmd === '!start') cdEnd(false);
+    else if (cmd === '!tipcard') tipCommand(arg);
   }
+
+  /* ---------- tip card (Liebe only; 7 Dec 2026) ----------
+     Shows the StreamDono QR for 15 s, first 10 min after the page loads, then every 20 min.
+     Skips a turn (retries in 1 min) while the countdown or the play queue is showing.
+     !tipcard = show now · !tipcard off = stop for this stream · !tipcard on = start again. &tip=0 turns it off. */
+  const tip = { on: !GENERIC && P.get('tip') !== '0', next: 0, hideT: 0 };
+  const TIP_EVERY = (+P.get('tipmin') || 20) * 60000, TIP_FIRST = (P.get('tipmin') ? 1 : 10) * 60000, TIP_SHOW = 15000;
+  function tipShow(force) {
+    const busy = document.body.classList.contains('cdon') || playQueue.visible;
+    if (busy && !force) { tip.next = Date.now() + 60000; return; }
+    const el = $('tip'); clearTimeout(tip.hideT);
+    el.classList.remove('out'); el.classList.add('on');
+    tip.hideT = setTimeout(() => { el.classList.add('out'); setTimeout(() => el.classList.remove('on', 'out'), 600); }, TIP_SHOW);
+    tip.next = Date.now() + TIP_EVERY;
+  }
+  function tipCommand(arg) {
+    if (GENERIC) return;
+    if (arg === 'off') { tip.on = false; clearTimeout(tip.hideT); $('tip').classList.remove('on', 'out'); }
+    else if (arg === 'on') { tip.on = true; tip.next = Date.now() + TIP_EVERY; }
+    else tipShow(true);
+  }
+  tip.next = Date.now() + (P.get('tiptest') === '1' ? 0 : TIP_FIRST);   // &tiptest=1 shows it straight away
+  setInterval(() => { if (tip.on && Date.now() >= tip.next) tipShow(false); }, 5000);
+  // the queue uses the same slot: hide the tip card when the queue appears
+  new MutationObserver(() => { if (playQueue.visible) $('tip').classList.remove('on', 'out'); }).observe($('playqueue'), { attributes: true, attributeFilter: ['class'] });
 
   /* ---------- starting-soon countdown (shows in the 30 min before 7:00 PM IST) ---------- */
   // Liebe: India time. Others: the streamer's phone time (this page runs on their phone).
