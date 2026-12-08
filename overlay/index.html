@@ -22,11 +22,11 @@
     !label HAAT TRYOUTS set the gold label above the countdown (kept after reload); !label off = default
                         (default: "PEAK DAY N" until 28 Nov 2026, "RANKED • ROAD TO 120★" from 29 Nov)
     !queue next 4       call the next 1–4 players from the !join queue into the party (team code); !queue done clears it
-    !tipcard            show the tip QR card now; !tipcard off / !tipcard on for this stream
+    !tipcard            show the tip QR card now (20 s). Manual only since 8 Dec 2026; !tipcard on = automatic every 20 min for this stream, !tipcard off stops it
     !review             after a match: "SENSEI REVIEW" card (1 mistake · 1 good play) top-right for 60 s (8 Dec 2026)
     !review went in without vision | smite steal on Overlord   same card with your own two lines; !review off hides it
-  Tip card (7 Dec 2026, Liebe only): StreamDono QR (tip-qr.png) for 15 s, 10 min after load, then every 20 min.
-  &tip=0 turns it off, &tipmin=N changes the gap, &tiptest=1 shows it at load.
+  Tip card (7 Dec 2026, Liebe only): StreamDono QR (tip-qr.png). Since 8 Dec MANUAL ONLY: shows only on !tipcard (20 s).
+  &tipmin=N turns the automatic mode on (every N min), &tip=0 turns the card off, &tiptest=1 shows it at load.
   &sound=0 mutes the subscriber chime.
   Starting-soon countdown (added 24 Nov 2026, PC 1): shows automatically in the 30 minutes before 7:00 PM IST and
   disappears at 7:00 ("LIVE NOW"). &cd=19:30 changes the time (IST), &cd=0 turns it off, &day=0 hides "PEAK DAY N",
@@ -363,11 +363,12 @@
   }
 
   /* ---------- tip card (Liebe only; 7 Dec 2026) ----------
-     Shows the StreamDono QR for 15 s, first 10 min after the page loads, then every 20 min.
-     Skips a turn (retries in 1 min) while the countdown or the play queue is showing.
-     !tipcard = show now · !tipcard off = stop for this stream · !tipcard on = start again. &tip=0 turns it off. */
-  const tip = { on: !GENERIC && P.get('tip') !== '0', next: 0, hideT: 0 };
-  const TIP_EVERY = (+P.get('tipmin') || 20) * 60000, TIP_FIRST = (P.get('tipmin') ? 1 : 10) * 60000, TIP_SHOW = 15000;
+     MANUAL ONLY since 8 Dec 2026 (user: "make it manual only"; it popped up out of nowhere):
+     !tipcard = show the StreamDono QR now for 20 s, while the user says why ("…support ചെയ്യാം, type !tip").
+     Optional automatic mode: !tipcard on (every 20 min for this stream) or &tipmin=N in the URL; !tipcard off stops it.
+     The automatic mode skips a turn (retries in 1 min) while the countdown, play queue or review card is showing. */
+  const tip = { on: !GENERIC && P.get('tip') !== '0' && !!P.get('tipmin'), next: 0, hideT: 0 };
+  const TIP_EVERY = (+P.get('tipmin') || 20) * 60000, TIP_FIRST = (P.get('tipmin') ? 1 : 10) * 60000, TIP_SHOW = 20000;
   /* ---------- Sensei review card (8 Dec 2026) ----------
      After a match: !review = card with "1 mistake · 1 good play" for 60 s.
      !review <mistake> | <good play> = the same card with your own two lines (a mod can type it for you).
@@ -402,7 +403,8 @@
     else if (arg === 'on') { tip.on = true; tip.next = Date.now() + TIP_EVERY; }
     else tipShow(true);
   }
-  tip.next = Date.now() + (P.get('tiptest') === '1' ? 0 : TIP_FIRST);   // &tiptest=1 shows it straight away
+  tip.next = Date.now() + TIP_FIRST;
+  if (P.get('tiptest') === '1' && !GENERIC) tipShow(true);   // &tiptest=1 shows it straight away
   setInterval(() => { if (tip.on && Date.now() >= tip.next) tipShow(false); }, 5000);
   // the queue uses the same slot: hide the tip card when the queue appears
   new MutationObserver(() => { if (playQueue.visible) $('tip').classList.remove('on', 'out'); }).observe($('playqueue'), { attributes: true, attributeFilter: ['class'] });
