@@ -23,6 +23,8 @@
                         (default: "PEAK DAY N" until 28 Nov 2026, "RANKED • ROAD TO 120★" from 29 Nov)
     !queue next 4       call the next 1–4 players from the !join queue into the party (team code); !queue done clears it
     !tipcard            show the tip QR card now; !tipcard off / !tipcard on for this stream
+    !review             after a match: "SENSEI REVIEW" card (1 mistake · 1 good play) top-right for 60 s (8 Dec 2026)
+    !review went in without vision | smite steal on Overlord   same card with your own two lines; !review off hides it
   Tip card (7 Dec 2026, Liebe only): StreamDono QR (tip-qr.png) for 15 s, 10 min after load, then every 20 min.
   &tip=0 turns it off, &tipmin=N changes the gap, &tiptest=1 shows it at load.
   &sound=0 mutes the subscriber chime.
@@ -133,6 +135,17 @@
   .vert #tip img { width:170px; height:170px; }
   .vert #tip .h { font-size:32px; } .vert #tip .s { font-size:28px; } .vert #tip .x { font-size:22px; }
 
+  /* Sensei review card (8 Dec 2026, user): after each match, 1 mistake + 1 good play. Top-right between matches. */
+  #review { right:12px; top:12px; width:370px; padding:10px 15px 11px; display:none; }
+  #review.on { display:block; animation:in .35s ease both; }
+  #review.out { animation:fadeout .6s ease both; }
+  #review .h { font-size:24px; font-weight:900; color:var(--gold); letter-spacing:.5px; white-space:nowrap; }
+  #review .r { font-size:20px; font-weight:700; margin-top:6px; line-height:1.25; overflow-wrap:anywhere; }
+  #review .r.bad::before { content:'❌ '; } #review .r.good::before { content:'✅ '; }
+  #review .x { font-size:15px; opacity:.85; margin-top:6px; }
+  .vert #review { left:40px; right:40px; top:28px; width:auto; padding:22px 30px 24px; }
+  .vert #review .h { font-size:40px; } .vert #review .r { font-size:34px; margin-top:12px; } .vert #review .x { font-size:26px; margin-top:12px; }
+
   #se { position:absolute; left:0; top:0; pointer-events:none; }
   #se iframe { border:0; background:transparent; transform-origin:0 0; }
   #status { position:absolute; right:8px; font-size:12px; opacity:.6; background:rgba(0,0,0,.5); padding:2px 6px; border-radius:6px; display:none; }
@@ -157,6 +170,7 @@
   </div>
   <div id="playqueue" class="box"><strong id="queuehead"></strong><div class="names" id="queuenames"></div><div class="party" id="queueparty" style="display:none"></div></div>
   <div id="tip" class="box"><img src="tip-qr.png" alt=""><div><div class="h">☕ SUPPORT SENSEI</div><div class="s">Scan, or type <b>!tip</b> in chat</div><div class="x">Optional · നന്ദി 🙏</div></div></div>
+  <div id="review" class="box"><div class="h" id="rvh"></div><div class="r bad" id="rvbad"></div><div class="r good" id="rvgood"></div><div class="x" id="rvx"></div></div>
   <div id="chat" class="box"></div>
   <div id="pop"></div>
   <div id="se"></div>
@@ -281,6 +295,9 @@
     // !label keeps the owner's capitals: "!label HAAT TRYOUTS" sets the countdown label, "!label off" goes back to the default.
     const lb = text.match(/^!label(?:\s+(.+))?$/i);
     if (boss && lb) { const v = (lb[1] || '').trim(); store.set('ls_cdlabel', /^(off|reset|default)?$/i.test(v) ? '' : v.slice(0, 40)); drawLabel(); return; }
+    // !review keeps the owner's/mod's own text: "!review went in without vision | smite steal on Overlord"
+    const rv = text.match(/^!review(?:\s+(.+))?$/i);
+    if (boss && rv) { reviewCommand((rv[1] || '').trim()); return; }
     if (boss && text.startsWith('!')) return command(text.toLowerCase());
     if (pred.open && /^[12]$/.test(text)) { vote(m.id, text === '1'); return; }
     if (!m.owner && m.id && !seen.has(m.id)) {
@@ -351,8 +368,28 @@
      !tipcard = show now · !tipcard off = stop for this stream · !tipcard on = start again. &tip=0 turns it off. */
   const tip = { on: !GENERIC && P.get('tip') !== '0', next: 0, hideT: 0 };
   const TIP_EVERY = (+P.get('tipmin') || 20) * 60000, TIP_FIRST = (P.get('tipmin') ? 1 : 10) * 60000, TIP_SHOW = 15000;
+  /* ---------- Sensei review card (8 Dec 2026) ----------
+     After a match: !review = card with "1 mistake · 1 good play" for 60 s.
+     !review <mistake> | <good play> = the same card with your own two lines (a mod can type it for you).
+     !review off = hide now. &review=0 turns the command off. */
+  const review = { hideT: 0, on: P.get('review') !== '0' };
+  function reviewCommand(arg) {
+    if (!review.on) return;
+    const el = $('review'); clearTimeout(review.hideT);
+    if (/^(off|hide|stop)$/i.test(arg)) { el.classList.remove('on', 'out'); document.body.classList.remove('rvon'); return; }
+    const [bad, good] = arg ? arg.split('|').map(s => s.trim().slice(0, 70)) : [];
+    $('rvh').textContent = GENERIC ? '🎓 MATCH REVIEW' : '🎓 SENSEI REVIEW';
+    $('rvbad').textContent = bad || (GENERIC ? '1 MISTAKE from that game' : '1 MISTAKE · ഒരു തെറ്റ്');
+    $('rvgood').textContent = good || (GENERIC ? '1 GOOD PLAY from that game' : '1 GOOD PLAY · ഒരു നല്ല play');
+    $('rvx').textContent = GENERIC ? 'From the last match · ask WHY in chat' : 'കഴിഞ്ഞ match-ൽ നിന്ന് · Ask WHY in chat';
+    $('tip').classList.remove('on', 'out');
+    el.classList.remove('out'); el.classList.add('on'); document.body.classList.add('rvon');
+    review.hideT = setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.classList.remove('on', 'out'); document.body.classList.remove('rvon'); }, 600); }, 60000);
+  }
+  if (P.get('reviewtest')) reviewCommand(P.get('reviewtest') === '1' ? '' : P.get('reviewtest'));   // &reviewtest=1 (or text with |) shows it at load
+
   function tipShow(force) {
-    const busy = document.body.classList.contains('cdon') || playQueue.visible;
+    const busy = document.body.classList.contains('cdon') || playQueue.visible || document.body.classList.contains('rvon');
     if (busy && !force) { tip.next = Date.now() + 60000; return; }
     const el = $('tip'); clearTimeout(tip.hideT);
     el.classList.remove('out'); el.classList.add('on');
