@@ -20,7 +20,7 @@
     !countdown 5        start a 5-minute "starting soon" countdown now (chat reaches the page 30–50 s late)
     !start              hide the countdown immediately
     !label HAAT TRYOUTS set the gold label above the countdown (kept after reload); !label off = default
-                        (default: "PEAK DAY N" until 28 Nov 2026, "RANKED • ROAD TO 120★" from 29 Nov)
+                        (default: "PEAK DAY N" until 28 Nov 2026, "RANKED • ROAD TO 150★" from 29 Nov)
     !queue next 4       call the next 1–4 players from the !join queue into the party (team code); !queue done clears it
     !tipcard            show the tip QR card now (20 s). Manual only since 8 Dec 2026; !tipcard on = automatic every 20 min for this stream, !tipcard off stops it
     !review             after a match: "SENSEI REVIEW" card (1 mistake · 1 good play) top-right for 60 s (8 Dec 2026)
@@ -428,7 +428,7 @@
     return d >= 1 && d <= 400 ? d : 0;
   }
   // Gold label above "STARTING SOON" (28 Nov 2026, PC 1). Order: !label from chat (owner/mod, kept after reload)
-  // > &label= in the URL > "PEAK DAY N" until 28 Nov > "RANKED • ROAD TO 120★" from 29 Nov (back to ranked). &day=0 hides it.
+  // > &label= in the URL > "PEAK DAY N" until 28 Nov > "RANKED • ROAD TO 150★" from 29 Nov (back to ranked; goal 120★ until 11 Dec 2026). &day=0 hides it.
   function cdLabel() {
     if (P.get('day') === '0') return '';
     const chatLabel = store.get('ls_cdlabel', '');
@@ -436,7 +436,7 @@
     if (P.get('label')) return P.get('label').slice(0, 40);
     if (GENERIC) return '';
     if (Date.now() + IST < Date.UTC(2026, 10, 29)) { const d = peakDay(); return d ? `PEAK DAY ${d}` : ''; }
-    return 'RANKED • ROAD TO 120★';
+    return 'RANKED • ROAD TO 150★';
   }
   function drawLabel() { const l = cdLabel(); $('cdday').textContent = l; $('cdday').style.display = l ? '' : 'none'; }
   function cdStart(until, manual) {
