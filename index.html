@@ -421,7 +421,7 @@
   .tilt:hover::after { opacity: 1; }
 
   .xp i { animation: none; width: 0; transition: width 1.6s cubic-bezier(.2,.8,.2,1); }
-  .xp.go i { width: 100%; }
+  .xp.go i { width: 83%; }
   .xp i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent);
     background-size: 40% 100%; background-repeat: no-repeat; animation: shine 2.4s linear infinite; }
   @keyframes shine { from { background-position: -40% 0; } to { background-position: 140% 0; } }
@@ -432,7 +432,7 @@
 
   /* road to peak timeline */
   .road { padding: 28px 28px 24px; }
-  .steps { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; }
+  .steps { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 12px; }
   .steps::before, .steps::after { content: ""; position: absolute; left: 6%; right: 6%; top: 21px; height: 4px; background: var(--void); border: 1px solid var(--line); }
   .steps::after { right: auto; width: 0; background: linear-gradient(90deg, var(--gold-deep), var(--gold)); border: 0; transition: width 1.8s cubic-bezier(.2,.8,.2,1); box-shadow: 0 0 12px var(--gold); }
   .reveal.in .steps::after { width: 88%; }
@@ -457,7 +457,7 @@
     .ticker span { font-size: 22px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .reveal { opacity: 1; transform: none; } .xp i { width: 100%; } .step .dot { transform: none; opacity: 1; }
+    .reveal { opacity: 1; transform: none; } .xp i { width: 83%; } .step .dot { transform: none; opacity: 1; }
     .reveal .steps::after { width: 88%; } #embers { display: none; } .ticker .track { animation: none; }
   }
 </style>
@@ -576,7 +576,7 @@ main section{padding-bottom:24px}
           <span class="chip">Jungle</span>
           <span class="chip">Malayalam</span>
           <span class="chip">Guides + live ranked</span>
-          <span class="chip">100★ reached</span>
+          <span class="chip">125★ · Road to 150</span>
         </div>
       </div>
     </div>
@@ -588,7 +588,7 @@ main section{padding-bottom:24px}
     </div>
   </div>
 </header>
-<div class="ticker" aria-hidden="true"><div class="track"><span>100 Stars reached</span><span>Ranked · Road to 150★</span><span>Live daily 7 PM IST</span><span>Kongming jungle</span><span>Malayalam guides</span><span>Chat picks my hero</span><span>New Short every day</span><span>Haat eSports recruiting · Discord</span><span>100 Stars reached</span><span>Ranked · Road to 150★</span><span>Live daily 7 PM IST</span><span>Kongming jungle</span><span>Malayalam guides</span><span>Chat picks my hero</span><span>New Short every day</span><span>Haat eSports recruiting · Discord</span></div></div>
+<div class="ticker" aria-hidden="true"><div class="track"><span>120 Stars passed · now 125★</span><span>Ranked · Road to 150★</span><span>Live daily 7 PM IST</span><span>Kongming jungle</span><span>Malayalam guides</span><span>Chat picks my hero</span><span>New Short every day</span><span>Haat eSports recruiting · Discord</span><span>120 Stars passed · now 125★</span><span>Ranked · Road to 150★</span><span>Live daily 7 PM IST</span><span>Kongming jungle</span><span>Malayalam guides</span><span>Chat picks my hero</span><span>New Short every day</span><span>Haat eSports recruiting · Discord</span></div></div>
 
 <main>
   <div class="wrap">
@@ -652,12 +652,12 @@ main section{padding-bottom:24px}
           <div class="rank-top">
             <div>
               <div class="hud">Ranked stars</div>
-              <div class="stars"><span data-to="100">100</span><small style="color:#18c35a"> ✓</small></div>
+              <div class="stars"><span data-to="125">125</span><small style="color:var(--gold)"> / 150</small></div>
             </div>
-            <div class="hud" style="text-align:right">Milestone<br><span style="color:var(--gold);font-size:14px">100 stars reached</span></div>
+            <div class="hud" style="text-align:right">Milestone<br><span style="color:var(--gold);font-size:14px">120 stars passed</span></div>
           </div>
-          <div class="xp" role="progressbar" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100" aria-label="Ranked stars: 100 reached"><i></i></div>
-          <div class="xp-legend hud"><span>0</span><span>Reached 19 Nov 2026</span><span>100</span></div>
+          <div class="xp" role="progressbar" aria-valuenow="125" aria-valuemin="0" aria-valuemax="150" aria-label="Ranked stars: 125 of 150"><i></i></div>
+          <div class="xp-legend hud"><span>0</span><span>120 passed 11 Dec 2026</span><span>150</span></div>
           <span class="peak-now"><i></i><span id="current-mode">Ranked · Road to 150★</span></span>
           <p class="note">The full climb is streamed live, wins and losses, with each key decision explained to chat.</p>
         </div>
