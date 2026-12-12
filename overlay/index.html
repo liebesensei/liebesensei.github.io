@@ -521,19 +521,36 @@
   const SE = (() => { try { const u = new URL(P.get('se') || ''); return u.protocol === 'https:' && /(^|\.)streamelements\.com$/.test(u.hostname) ? u.href : ''; } catch (_) { return ''; } })();
   window.__se = !!SE;
   if (P.get('se') && !SE) window.__se = false, setTimeout(() => status('SE link not accepted (must start with https://streamelements.com/)'), 3000);
+  let lastSubAt = 0;
   if (SE) {
     const W = +P.get('sew') || 1920, H = +P.get('seh') || 1080, s = 1280 / W;
-    const f = document.createElement('iframe');
-    f.src = SE; f.width = W; f.height = H; f.style.transform = `scale(${s})`;
-    f.setAttribute('allow', 'autoplay'); f.setAttribute('scrolling', 'no');
-    $('se').appendChild(f);
+    const mk = hidden => {
+      const f = document.createElement('iframe');
+      f.src = SE; f.width = W; f.height = H; f.style.transform = `scale(${s})`;
+      f.style.position = 'absolute'; f.style.left = '0'; f.style.top = '0';
+      if (hidden) f.style.opacity = '0';
+      f.setAttribute('allow', 'autoplay'); f.setAttribute('scrolling', 'no');
+      $('se').appendChild(f); return f;
+    };
+    let cur = mk(false);
+    // 11 Dec 2026: on a 3.5 h stream the StreamElements frame stopped showing named alerts (its connection likely dropped).
+    // Every ~20 min (&ser=minutes, 0 = off) load a fresh frame hidden behind the old one, then swap, so no alert is missed;
+    // skip while a subscriber just arrived (its named alert may be playing).
+    const every = P.has('ser') ? +P.get('ser') : 20;
+    if (every > 0) setInterval(() => {
+      if (Date.now() - lastSubAt < 90000) return;
+      const nf = mk(true);
+      nf.addEventListener('load', () => setTimeout(() => {
+        nf.style.opacity = '1'; cur.remove(); cur = nf; window.__seRefreshes = (window.__seRefreshes || 0) + 1;
+      }, 8000), { once: true });
+    }, Math.max(1, every) * 60000);
   }
   function setSubs(n) {
     // With StreamElements on, it shows the big named alert; ours becomes a small counter toast so nothing doubles up.
     if (subs != null && n > subs) {
-      chime();
-      if (SE) toast('🎉 +1 subscriber', `${n} / ${goal}`, '', 4000);
-      else toast('🎉 NEW SUBSCRIBER!', `Thank you! · ${n} / ${goal}`, 'sub', 6500);
+      chime(); lastSubAt = Date.now();
+      if (SE) toast(`🎉 +${n - subs} subscriber${n - subs > 1 ? 's' : ''}`, `${n} / ${goal}`, '', 4000);
+      else toast(n - subs > 1 ? `🎉 ${n - subs} NEW SUBSCRIBERS!` : '🎉 NEW SUBSCRIBER!', `Thank you! · ${n} / ${goal}`, 'sub', 6500);
     }
     subs = n; store.set('ls_subs', n); drawGoal();
   }
