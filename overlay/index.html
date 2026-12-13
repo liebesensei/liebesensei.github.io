@@ -14,7 +14,7 @@
   Chat commands (channel owner or moderators):
     !predict [seconds]  open WIN/LOSE voting (viewers type 1 or 2; default 180 s)
     !close              stop voting early
-    !win / !lose        show whether chat was right
+    !win / !lose (!loss) show whether chat was right
     !goal 300           change the subscriber goal for this stream
     !testsub            test: fake +1 subscriber (toast + chime); the next real check corrects it
     !countdown 5        start a 5-minute "starting soon" countdown now (chat reaches the page 30–50 s late)
@@ -354,7 +354,7 @@
     else if (cmd === '!predict' && !pred.open) openPred(Math.max(30, +arg || 180));   // never shorter than 30 s
     else if (cmd === '!close') closePred();
     else if (cmd === '!clear') { closePred(); clearTimeout(predHideT); pred.votes.clear(); $('pred').classList.remove('on'); }
-    else if (cmd === '!win' || cmd === '!lose') resolvePred(cmd === '!win');
+    else if (cmd === '!win' || cmd === '!lose' || cmd === '!loss') resolvePred(cmd === '!win');   // !loss is what mods naturally type (13 Dec)
     else if (cmd === '!goal' && +arg > 0) { goal = +arg; drawGoal(); }
     else if (cmd === '!testsub' && subs != null) setSubs(subs + 1);   // test only: the next real check corrects the number
     else if (cmd === '!countdown') cdStart(Date.now() + (+arg > 0 ? +arg : 5) * 60000, true);
