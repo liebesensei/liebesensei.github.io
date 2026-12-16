@@ -87,9 +87,20 @@ html,body{height:100%;background:#000;color:var(--fg);font-family:'Segoe UI',Rob
 #resBtn.on{background:var(--gold);color:#111;opacity:1}
 .champ{color:var(--gold)}
 #foot.won{font-size:38px;bottom:22px;text-shadow:0 0 24px rgba(245,197,66,.6)}
+#fsBtn{position:fixed;left:10px;top:10px;z-index:20;font-family:Impact,sans-serif;letter-spacing:1px;font-size:14px;padding:6px 10px;border-radius:10px;border:2px solid var(--gold);background:rgba(0,0,0,.7);color:var(--gold);cursor:pointer;opacity:.75}
+#rot{position:fixed;inset:0;z-index:30;background:#0b0b0d;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;gap:22px}
+#rot .ic{font-size:70px;animation:tilt 1.6s ease-in-out infinite}
+@keyframes tilt{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+#rot .t{font-size:30px;color:var(--gold)}
+#rot .s{font-size:17px;color:var(--mut);max-width:340px;line-height:1.4}
+#rot .btn{font-size:22px}
+@media (orientation:portrait){#rot{display:flex}}
+#rot.skip{display:none!important}
 #toast{position:absolute;left:50%;bottom:86px;z-index:5;transform:translateX(-50%);background:var(--gold);color:#111;font-size:22px;padding:10px 22px;border-radius:12px;display:none}
 </style></head>
 <body>
+<button id="fsBtn" title="Full screen, sideways">&#x26F6; Full screen</button>
+<div id="rot"><div class="ic">&#x1F4F1;</div><div class="t im">Turn your phone sideways</div><div class="s">The stream is horizontal. Full screen + landscape makes the draw fill the whole stream.</div><button class="btn g" id="rotBtn">Full screen + landscape</button><button class="btn" id="rotSkip" style="font-size:15px;padding:6px 14px">Continue anyway</button></div>
 <div id="stage">
   <div class="hdr"><div class="t im">Liebe Sensei Cup 2027</div><div class="s im" id="sub">Bracket draw · <b>live</b></div></div>
 
@@ -249,6 +260,14 @@ function resultText(){ const rs=ROUNDS[S.teams.length]; const lines=['🏆 LIEBE
 $('copyBtn').onclick = async () => { const t=resultText(); try{ await navigator.clipboard.writeText(t); toast('Result copied'); }catch(e){ prompt('Copy the result:', t); } };
 $('backBtn').onclick = () => { renderDraw(); show('draw'); };
 $('resetBtn').onclick = () => { if(confirm('Start a new draw? The current result is cleared.')){ $('names').value=S.teams.join('\n'); S={teams:[],pool:[],slots:[],last:-1,phase:'setup',res:{}}; editRes=false; checkCount(); show('setup'); } };
+
+// ---- full screen + landscape (Android Chrome allows the lock only in full screen) ----
+async function goFull(){ try{ if(!document.fullscreenElement) await document.documentElement.requestFullscreen({navigationUI:'hide'}); }catch(e){}
+  try{ await screen.orientation.lock('landscape'); }catch(e){ toast('Turn the phone sideways (auto-rotate on)'); } setTimeout(fit,300); }
+$('fsBtn').onclick = () => { if(document.fullscreenElement){ document.exitFullscreen(); try{screen.orientation.unlock()}catch(e){} } else goFull(); };
+$('rotBtn').onclick = goFull;
+$('rotSkip').onclick = () => $('rot').classList.add('skip');
+document.addEventListener('fullscreenchange', () => { $('fsBtn').style.display = document.fullscreenElement ? 'none' : ''; setTimeout(fit,300); });
 
 // ---- restore after a reload (a draw in progress is never lost) ----
 loadList(false).then(()=>{ try{ const o=JSON.parse(localStorage.getItem(KEY)||'null');
