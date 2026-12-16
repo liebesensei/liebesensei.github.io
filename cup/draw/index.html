@@ -78,7 +78,16 @@ html,body{height:100%;background:#000;color:var(--fg);font-family:'Segoe UI',Rob
 #bracket .foot b{color:var(--gold);font-weight:normal}
 #bracket .tools{position:absolute;right:50px;top:30px;display:flex;gap:10px}
 #bracket .tools .btn{font-size:16px;padding:6px 12px;border-width:2px;opacity:.6}
-#toast{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);background:var(--gold);color:#111;font-size:22px;padding:10px 22px;border-radius:12px;display:none}
+.bm .tm.win .tn{color:var(--gold)}
+.bm .tm.win:after{content:"\2714";margin-left:auto;color:var(--gold);font-size:22px}
+.bm .tm.lose{opacity:.35}
+.bm .tm.lose .tn{text-decoration:line-through}
+#cols.edit .bm .tm.pk{cursor:pointer;outline:2px dashed rgba(245,197,66,.45);outline-offset:-2px;border-radius:8px}
+#cols.edit .bm .tm.pk:hover{background:rgba(245,197,66,.12)}
+#resBtn.on{background:var(--gold);color:#111;opacity:1}
+.champ{color:var(--gold)}
+#foot.won{font-size:38px;bottom:22px;text-shadow:0 0 24px rgba(245,197,66,.6)}
+#toast{position:absolute;left:50%;bottom:86px;z-index:5;transform:translateX(-50%);background:var(--gold);color:#111;font-size:22px;padding:10px 22px;border-radius:12px;display:none}
 </style></head>
 <body>
 <div id="stage">
@@ -106,7 +115,7 @@ html,body{height:100%;background:#000;color:var(--fg);font-family:'Segoe UI',Rob
   </section>
 
   <section class="view" id="bracket">
-    <div class="tools"><button class="btn" id="copyBtn">Copy result</button><button class="btn" id="backBtn">Back</button><button class="btn" id="resetBtn">New draw</button></div>
+    <div class="tools"><button class="btn" id="resBtn" title="Tap a team to mark the winner">Results</button><button class="btn" id="copyBtn">Copy result</button><button class="btn" id="backBtn">Back</button><button class="btn" id="resetBtn">New draw</button></div>
     <div class="cols" id="cols"></div>
     <div class="foot im" id="foot"></div>
   </section>
@@ -137,7 +146,7 @@ function badge(n){ if(!n) return '<span class="badge ph">?</span>';
 function rnd(n){ const a = new Uint32Array(1); const lim = Math.floor(0x100000000/n)*n; let x; do { crypto.getRandomValues(a); x=a[0]; } while(x>=lim); return x % n; }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
 function toast(t){ const el=$('toast'); el.textContent=t; el.style.display='block'; clearTimeout(toast.h); toast.h=setTimeout(()=>el.style.display='none',2200); }
-function show(v){ ['setup','draw','bracket'].forEach(x=>$(x).classList.toggle('on', x===v)); S.phase=v; save(); }
+function show(v){ $('sub').innerHTML = v==='bracket' ? 'Bracket · <b>live</b>' : 'Bracket draw · <b>live</b>'; ['setup','draw','bracket'].forEach(x=>$(x).classList.toggle('on', x===v)); S.phase=v; save(); }
 
 // ---- setup ----
 function parseNames(){ const seen=new Set(); return $('names').value.split('\n').map(s=>s.trim()).filter(s=>s && !seen.has(s.toLowerCase()) && seen.add(s.toLowerCase())); }
@@ -196,28 +205,50 @@ $('undoBtn').onclick = () => { if(rolling) return; let i=-1; for(let k=S.slots.l
 addEventListener('keydown', e => { if(S.phase==='draw' && (e.key===' '||e.key==='Enter')){ e.preventDefault(); doDraw(); } });
 
 // ---- bracket ----
+// results: S.res["ri-k"] = 0|1 (winner is the first or second team of that match)
+let editRes = false;
+function teamsOf(ri,k){ if(ri===0) return [S.slots[2*k], S.slots[2*k+1]];
+  return [winnerOf(ri-1,2*k), winnerOf(ri-1,2*k+1)]; }
+function winnerOf(ri,k){ const v=(S.res||{})[ri+'-'+k]; if(v!==0 && v!==1) return null;
+  const t=teamsOf(ri,k); return (t[0] && t[1]) ? t[v] : null; }
+function clearAfter(ri,k){ const rs=ROUNDS[S.teams.length]; for(let r=ri+1, m=k; r<rs.length; r++){ m=Math.floor(m/2); delete S.res[r+'-'+m]; } }
+function pickWinner(ri,k,idx){ S.res=S.res||{}; const key=ri+'-'+k; const t=teamsOf(ri,k); if(!t[0]||!t[1]) return;
+  if(S.res[key]===idx) delete S.res[key]; else S.res[key]=idx;
+  clearAfter(ri,k); save(); renderBracket();
+  const w=winnerOf(ri,k); if(w) toast(w+' goes through'); }
 function renderBracket(){
-  const n=S.teams.length, rounds=ROUNDS[n]; let cols='', size=n/2, prev=null;
+  const n=S.teams.length, rounds=ROUNDS[n]; let cols='', size=n/2;
   rounds.forEach((r,ri)=>{ let ms='';
     for(let k=0;k<size;k++){
-      let a,b,wa,wb;
-      if(ri===0){ a=S.slots[2*k]; b=S.slots[2*k+1]; }
-      else { wa=`Winner ${SHORT[rounds[ri-1]]}${2*k+1}`; wb=`Winner ${SHORT[rounds[ri-1]]}${2*k+2}`; }
-      const row=(t,w)=> t ? `<div class="tm">${badge(t)}<span class="tn im">${esc(t)}</span></div>` : `<div class="tm"><span class="wt im">${w}</span></div>`;
+      const t=teamsOf(ri,k), w=winnerOf(ri,k);
+      const wl = j => ri===0 ? '' : `Winner ${SHORT[rounds[ri-1]]}${2*k+j+1}`;
+      const row=(tm,j)=>{ if(!tm) return `<div class="tm"><span class="wt im">${wl(j)}</span></div>`;
+        const cls = w ? (w===tm ? ' win' : ' lose') : ''; const pk = (t[0]&&t[1]) ? ' pk' : '';
+        return `<div class="tm${cls}${pk}" data-r="${ri}" data-k="${k}" data-j="${j}">${badge(tm)}<span class="tn im">${esc(tm)}</span></div>`; };
       const lab = r==='GRAND FINAL' ? 'GRAND FINAL' : `${SHORT[r]}${k+1}`;
-      ms += `<div class="bm${r==='GRAND FINAL'?' fin':''}"><div class="ml im">${lab}</div>${row(a,wa)}${row(b,wb)}</div>`; }
+      ms += `<div class="bm${r==='GRAND FINAL'?' fin':''}"><div class="ml im">${lab}</div>${row(t[0],0)}${row(t[1],1)}</div>`; }
     cols += `<div class="col"><h3 class="im">${r}<br><span style="font-size:16px;color:#fff;letter-spacing:2px">${DATES[r]}</span></h3>${ms}</div>`;
     size/=2; });
-  $('cols').innerHTML=cols; $('cols').classList.toggle('tight', n>8);
-  $('foot').innerHTML = `${n} teams · <b>1 champion</b> · ₹5,000+ prize pool · live 7 PM IST on YouTube`;
+  const c=$('cols'); c.innerHTML=cols; c.classList.toggle('tight', n>8); c.classList.toggle('edit', editRes);
+  $('resBtn').classList.toggle('on', editRes); $('resBtn').textContent = editRes ? 'Done' : 'Results';
+  const champ = winnerOf(rounds.length-1, 0); $('foot').classList.toggle('won', !!champ);
+  $('foot').innerHTML = champ ? `🏆 <b>Champion:</b> <span class="champ" style="text-transform:none">${esc(champ)}</span> · Liebe Sensei Cup 2027`
+                              : `${n} teams · <b>1 champion</b> · ₹5,000+ prize pool · live 7 PM IST on YouTube`;
 }
-function resultText(){ const r=ROUNDS[S.teams.length][0]; const lines=[`🏆 LIEBE SENSEI CUP 2027 · BRACKET DRAW`, `${r}S (${DATES[r]}, 7 PM IST):`];
-  for(let k=0;k<S.slots.length/2;k++) lines.push(`${SHORT[r]}${k+1}: ${S.slots[2*k]} vs ${S.slots[2*k+1]}`);
-  const rs=ROUNDS[S.teams.length]; if(rs.length>1){ const nx=rs[1]; lines.push(`Next (${nx}): winner ${SHORT[r]}1 vs winner ${SHORT[r]}2, winner ${SHORT[r]}3 vs winner ${SHORT[r]}4…`); }
+$('cols').addEventListener('click', e => { if(!editRes) return; const el=e.target.closest('.tm.pk'); if(!el) return;
+  pickWinner(+el.dataset.r, +el.dataset.k, +el.dataset.j); });
+$('resBtn').onclick = () => { editRes=!editRes; renderBracket(); if(editRes) toast('Tap the team that won'); };
+function resultText(){ const rs=ROUNDS[S.teams.length]; const lines=['🏆 LIEBE SENSEI CUP 2027'];
+  let size=S.teams.length/2;
+  rs.forEach((r,ri)=>{ const ms=[]; for(let k=0;k<size;k++){ const t=teamsOf(ri,k); if(!t[0]||!t[1]) continue; const w=winnerOf(ri,k);
+      const lab = r==='GRAND FINAL' ? 'GRAND FINAL' : `${SHORT[r]}${k+1}`;
+      ms.push(`${lab}: ${t[0]} vs ${t[1]}${w ? ' → ✅ '+w : ''}`); }
+    if(ms.length){ lines.push('', `${r} (${DATES[r]}, 7 PM IST):`, ...ms); } size/=2; });
+  const champ=winnerOf(rs.length-1,0); if(champ) lines.push('', `🏆 CHAMPION: ${champ}`);
   return lines.join('\n'); }
 $('copyBtn').onclick = async () => { const t=resultText(); try{ await navigator.clipboard.writeText(t); toast('Result copied'); }catch(e){ prompt('Copy the result:', t); } };
 $('backBtn').onclick = () => { renderDraw(); show('draw'); };
-$('resetBtn').onclick = () => { if(confirm('Start a new draw? The current result is cleared.')){ $('names').value=S.teams.join('\n'); S={teams:[],pool:[],slots:[],last:-1,phase:'setup'}; checkCount(); show('setup'); } };
+$('resetBtn').onclick = () => { if(confirm('Start a new draw? The current result is cleared.')){ $('names').value=S.teams.join('\n'); S={teams:[],pool:[],slots:[],last:-1,phase:'setup',res:{}}; editRes=false; checkCount(); show('setup'); } };
 
 // ---- restore after a reload (a draw in progress is never lost) ----
 loadList(false).then(()=>{ try{ const o=JSON.parse(localStorage.getItem(KEY)||'null');
