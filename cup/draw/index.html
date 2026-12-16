@@ -4,11 +4,13 @@
 <meta name="robots" content="noindex">
 <title>Bracket Draw · Liebe Sensei Cup 2027</title>
 <link rel="icon" href="../../favicon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
 <style>
 :root{--gold:#f5c542;--gold2:#c98a10;--bg:#0b0b0d;--card:#15151a;--fg:#f3f3f5;--mut:#a7a7b3}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;background:#000;color:var(--fg);font-family:'Segoe UI',Roboto,Arial,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
-.im{font-family:Impact,'Arial Black',sans-serif;text-transform:uppercase;letter-spacing:2px}
+.im{font-family:Impact,'Anton','Arial Black',sans-serif;text-transform:uppercase;letter-spacing:2px}
 /* fixed 16:9 stage scaled to the screen, so it looks the same on a phone and on stream */
 #stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;transform-origin:0 0;
   background:radial-gradient(ellipse at 50% 30%,#2a1d05 0%,#0b0b0d 55%,#000 100%);overflow:hidden}
@@ -25,7 +27,7 @@ html,body{height:100%;background:#000;color:var(--fg);font-family:'Segoe UI',Rob
 #setup p{color:var(--mut);font-size:20px;margin-bottom:14px}
 #names{width:100%;height:390px;background:#0b0b0d;color:#fff;border:2px solid #333;border-radius:12px;padding:14px;font-size:24px;line-height:1.35;resize:none}
 .row{display:flex;gap:16px;margin-top:16px;align-items:center;flex-wrap:wrap}
-.btn{font-family:Impact,'Arial Black',sans-serif;letter-spacing:2px;text-transform:uppercase;font-size:26px;padding:12px 26px;border-radius:14px;border:3px solid var(--gold);background:transparent;color:var(--gold);cursor:pointer}
+.btn{font-family:Impact,'Anton','Arial Black',sans-serif;letter-spacing:2px;text-transform:uppercase;font-size:26px;padding:12px 26px;border-radius:14px;border:3px solid var(--gold);background:transparent;color:var(--gold);cursor:pointer}
 .btn.g{background:var(--gold);color:#111}
 .btn:disabled{opacity:.35;cursor:default}
 #count{font-size:24px;color:#fff;margin-left:auto}
@@ -47,7 +49,7 @@ html,body{height:100%;background:#000;color:var(--fg);font-family:'Segoe UI',Rob
 .tn.empty{color:#4a4a55}
 .tm.new{animation:flash 1s ease-out}
 @keyframes flash{0%{background:rgba(245,197,66,.55)}100%{background:transparent}}
-.badge{flex:0 0 auto;width:56px;height:56px;border-radius:50%;border:3px solid var(--gold);display:flex;align-items:center;justify-content:center;font-family:Impact,sans-serif;font-size:22px;color:var(--gold);background:#0b0b0d;overflow:hidden}
+.badge{flex:0 0 auto;width:56px;height:56px;border-radius:50%;border:3px solid var(--gold);display:flex;align-items:center;justify-content:center;font-family:Impact,'Anton',sans-serif;font-size:22px;color:var(--gold);background:#0b0b0d;overflow:hidden}
 .badge img{width:100%;height:100%;object-fit:cover}
 .badge.ph{border-color:#3a3a44;color:#3a3a44}
 #pool{position:absolute;left:70px;right:330px;top:792px;height:90px;display:flex;flex-wrap:wrap;gap:10px;align-content:center}
@@ -87,7 +89,7 @@ html,body{height:100%;background:#000;color:var(--fg);font-family:'Segoe UI',Rob
 #resBtn.on{background:var(--gold);color:#111;opacity:1}
 .champ{color:var(--gold)}
 #foot.won{font-size:38px;bottom:22px;text-shadow:0 0 24px rgba(245,197,66,.6)}
-#fsBtn{position:fixed;left:10px;top:10px;z-index:20;font-family:Impact,sans-serif;letter-spacing:1px;font-size:14px;padding:6px 10px;border-radius:10px;border:2px solid var(--gold);background:rgba(0,0,0,.7);color:var(--gold);cursor:pointer;opacity:.75}
+#fsBtn{position:fixed;left:10px;top:10px;z-index:20;font-family:Impact,'Anton',sans-serif;letter-spacing:1px;font-size:14px;padding:6px 10px;border-radius:10px;border:2px solid var(--gold);background:rgba(0,0,0,.7);color:var(--gold);cursor:pointer;opacity:.75}
 #rot{position:fixed;inset:0;z-index:30;background:#0b0b0d;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;gap:22px}
 #rot .ic{font-size:70px;animation:tilt 1.6s ease-in-out infinite}
 @keyframes tilt{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
