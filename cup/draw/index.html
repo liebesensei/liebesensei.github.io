@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Bracket Draw · Liebe Sensei Cup 2027</title>
+<link rel="icon" href="../../favicon.png">
+<style>
+:root{--gold:#f5c542;--gold2:#c98a10;--bg:#0b0b0d;--card:#15151a;--fg:#f3f3f5;--mut:#a7a7b3}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#000;color:var(--fg);font-family:'Segoe UI',Roboto,Arial,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.im{font-family:Impact,'Arial Black',sans-serif;text-transform:uppercase;letter-spacing:2px}
+/* fixed 16:9 stage scaled to the screen, so it looks the same on a phone and on stream */
+#stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;transform-origin:0 0;
+  background:radial-gradient(ellipse at 50% 30%,#2a1d05 0%,#0b0b0d 55%,#000 100%);overflow:hidden}
+#stage:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(245,197,66,.035) 0 40px,transparent 40px 80px)}
+.hdr{position:absolute;left:0;right:0;top:26px;text-align:center}
+.hdr .t{font-size:64px;line-height:1;background:linear-gradient(180deg,#fff6c9,#f5c542 50%,#c98a10);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 rgba(0,0,0,.8))}
+.hdr .s{margin-top:8px;font-size:26px;color:#fff;letter-spacing:6px}
+.hdr .s b{color:var(--gold);font-weight:normal}
+.view{position:absolute;inset:0;display:none}
+.view.on{display:block}
+/* ---------- setup ---------- */
+#setup .box{position:absolute;left:250px;right:250px;top:160px;bottom:40px;background:rgba(21,21,26,.92);border:3px solid var(--gold);border-radius:22px;padding:28px 34px}
+#setup h2{font-size:34px;color:var(--gold);margin-bottom:10px}
+#setup p{color:var(--mut);font-size:20px;margin-bottom:14px}
+#names{width:100%;height:390px;background:#0b0b0d;color:#fff;border:2px solid #333;border-radius:12px;padding:14px;font-size:24px;line-height:1.35;resize:none}
+.row{display:flex;gap:16px;margin-top:16px;align-items:center;flex-wrap:wrap}
+.btn{font-family:Impact,'Arial Black',sans-serif;letter-spacing:2px;text-transform:uppercase;font-size:26px;padding:12px 26px;border-radius:14px;border:3px solid var(--gold);background:transparent;color:var(--gold);cursor:pointer}
+.btn.g{background:var(--gold);color:#111}
+.btn:disabled{opacity:.35;cursor:default}
+#count{font-size:24px;color:#fff;margin-left:auto}
+#msg{color:#ff8a7a;font-size:20px;margin-top:10px;min-height:26px}
+/* ---------- draw ---------- */
+#spin{position:absolute;left:360px;right:360px;top:150px;height:190px;border:4px solid var(--gold);border-radius:24px;background:rgba(0,0,0,.65);text-align:center;box-shadow:0 0 50px rgba(245,197,66,.25);cursor:pointer}
+#spin .lab{margin-top:18px;font-size:26px;color:var(--gold);letter-spacing:5px}
+#spin .nm{text-transform:none;letter-spacing:1px;margin-top:12px;font-size:78px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 30px;line-height:1.1}
+#spin.rolling .nm{color:#bbb;filter:blur(.6px)}
+#spin.landed{animation:pop .5s ease-out}
+@keyframes pop{0%{transform:scale(1.08);box-shadow:0 0 120px rgba(245,197,66,.9)}100%{transform:scale(1)}}
+#matches{position:absolute;left:70px;right:70px;top:375px;height:395px;display:grid;gap:18px}
+.m{background:rgba(21,21,26,.9);border:2px solid #3a3320;border-radius:18px;padding:34px 18px 10px;display:flex;flex-direction:column;justify-content:center;position:relative}
+.m.cur{border-color:var(--gold);box-shadow:0 0 28px rgba(245,197,66,.35)}
+.m .ml{position:absolute;left:16px;top:8px;font-size:20px;color:var(--gold);letter-spacing:3px}
+.m .tm{display:flex;align-items:center;gap:14px;height:58px}
+.m .vs{font-size:18px;color:var(--mut);text-align:left;padding-left:12px;letter-spacing:4px;margin:2px 0}
+.tn{text-transform:none!important;letter-spacing:1px!important;font-size:38px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tn.empty{color:#4a4a55}
+.tm.new{animation:flash 1s ease-out}
+@keyframes flash{0%{background:rgba(245,197,66,.55)}100%{background:transparent}}
+.badge{flex:0 0 auto;width:56px;height:56px;border-radius:50%;border:3px solid var(--gold);display:flex;align-items:center;justify-content:center;font-family:Impact,sans-serif;font-size:22px;color:var(--gold);background:#0b0b0d;overflow:hidden}
+.badge img{width:100%;height:100%;object-fit:cover}
+.badge.ph{border-color:#3a3a44;color:#3a3a44}
+#pool{position:absolute;left:70px;right:330px;top:792px;height:90px;display:flex;flex-wrap:wrap;gap:10px;align-content:center}
+#pool .c{display:flex;align-items:center;gap:6px;background:#15151a;border:2px solid #333;border-radius:40px;padding:3px 12px 3px 3px;font-size:19px;color:#ddd}
+#pool .c .badge{width:34px;height:34px;font-size:14px;border-width:2px}
+#pool .pl{font-size:20px;color:var(--mut);letter-spacing:3px;margin-right:6px}
+#drawBtn{position:absolute;right:70px;top:800px;width:240px;height:76px;font-size:36px}
+#undoBtn{position:absolute;right:70px;top:30px;font-size:18px;padding:6px 14px;border-width:2px;opacity:.55}
+/* ---------- bracket ---------- */
+#bracket .cols{position:absolute;left:50px;right:50px;top:150px;bottom:110px;display:flex;gap:26px}
+.col{flex:1;display:flex;flex-direction:column;justify-content:space-around;position:relative;padding-top:62px}
+.col h3{position:absolute;top:0;left:0;right:0;font-size:24px;color:var(--gold);letter-spacing:4px;text-align:center}
+.bm{background:rgba(21,21,26,.92);border:2px solid #3a3320;border-radius:14px;padding:8px 12px}
+.bm .ml{font-size:16px;color:var(--gold);letter-spacing:3px}
+.bm .tm{display:flex;align-items:center;gap:10px;height:46px}
+.bm .tn{font-size:26px}
+.bm .badge{width:40px;height:40px;font-size:16px;border-width:2px}
+.bm.fin{border:3px solid var(--gold);box-shadow:0 0 40px rgba(245,197,66,.35)}
+.bm .wt{font-size:22px;color:#77778a}
+#cols.tight .col:first-child{justify-content:space-between}
+#cols.tight .bm{padding:2px 10px;border-radius:10px}
+#cols.tight .bm .ml{font-size:12px}
+#cols.tight .bm .tm{height:28px;gap:8px}
+#cols.tight .bm .tn{font-size:19px}
+#cols.tight .bm .wt{font-size:17px}
+#cols.tight .bm .badge{width:24px;height:24px;font-size:10px}
+#bracket .foot{position:absolute;left:0;right:0;bottom:34px;text-align:center;font-size:26px;color:#fff;letter-spacing:3px}
+#bracket .foot b{color:var(--gold);font-weight:normal}
+#bracket .tools{position:absolute;right:50px;top:30px;display:flex;gap:10px}
+#bracket .tools .btn{font-size:16px;padding:6px 12px;border-width:2px;opacity:.6}
+#toast{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);background:var(--gold);color:#111;font-size:22px;padding:10px 22px;border-radius:12px;display:none}
+</style></head>
+<body>
+<div id="stage">
+  <div class="hdr"><div class="t im">Liebe Sensei Cup 2027</div><div class="s im" id="sub">Bracket draw · <b>live</b></div></div>
+
+  <section class="view on" id="setup"><div class="box">
+    <h2 class="im">Teams</h2>
+    <p>One team per line, written exactly as in the app's Cup tab. 4, 8 or 16 teams. Logos come from the Cup sponsor list when the names match.</p>
+    <textarea id="names" spellcheck="false" placeholder="Haat eSports&#10;Kochi Kings&#10;…"></textarea>
+    <div class="row">
+      <button class="btn" id="loadBtn">Load from sponsor list</button>
+      <button class="btn" id="demoBtn">Demo teams</button>
+      <span id="count" class="im">0 teams</span>
+      <button class="btn g" id="startBtn" disabled>Start draw</button>
+    </div>
+    <div id="msg"></div>
+  </div></section>
+
+  <section class="view" id="draw">
+    <button class="btn" id="undoBtn" title="Undo last pick">Undo</button>
+    <div id="spin"><div class="lab im" id="spinLab">Tap draw</div><div class="nm im" id="spinName">Ready</div></div>
+    <div id="matches"></div>
+    <div id="pool"></div>
+    <button class="btn g" id="drawBtn">Draw</button>
+  </section>
+
+  <section class="view" id="bracket">
+    <div class="tools"><button class="btn" id="copyBtn">Copy result</button><button class="btn" id="backBtn">Back</button><button class="btn" id="resetBtn">New draw</button></div>
+    <div class="cols" id="cols"></div>
+    <div class="foot im" id="foot"></div>
+  </section>
+  <div id="toast"></div>
+</div>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const KEY = 'lsCupDraw2027';
+const DEMO = ['Haat eSports','Kochi Kings','Thrissur Titans','Calicut Crushers','Malabar Mavericks','Trivandrum Tigers','Kannur Kings','Alappuzha Arrows'];
+const ROUNDS = {4:['SEMI-FINAL','GRAND FINAL'],8:['QUARTER-FINAL','SEMI-FINAL','GRAND FINAL'],16:['QUALIFIER','QUARTER-FINAL','SEMI-FINAL','GRAND FINAL']};
+const SHORT = {'QUALIFIER':'Q','QUARTER-FINAL':'QF','SEMI-FINAL':'SF','GRAND FINAL':'FINAL'};
+const DATES = {'QUALIFIER':'Thu 21 Jan · Bo1','QUARTER-FINAL':'Sat 23 Jan · Bo1','SEMI-FINAL':'Sun 24 Jan · Bo3','GRAND FINAL':'Sat 30 Jan · Bo5'};
+let logos = {};            // lower-case name -> logo url
+let S = {teams:[], pool:[], slots:[], last:-1, phase:'setup'};
+let rolling = false;
+
+// ---- scale the 1600x900 stage to fit any screen ----
+function fit(){ const s = Math.min(innerWidth/1600, innerHeight/900); const st=$('stage');
+  st.style.transform = `scale(${s})`; st.style.left = (innerWidth-1600*s)/2+'px'; st.style.top = (innerHeight-900*s)/2+'px'; st.style.marginLeft=0; st.style.marginTop=0; }
+addEventListener('resize', fit); fit();
+
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const initials = n => n.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase() || '?';
+function badge(n){ if(!n) return '<span class="badge ph">?</span>';
+  const u = logos[n.toLowerCase()];
+  return u ? `<span class="badge"><img src="${esc(u)}" alt="" onerror="this.parentNode.textContent='${esc(initials(n))}'"></span>` : `<span class="badge">${esc(initials(n))}</span>`; }
+function rnd(n){ const a = new Uint32Array(1); const lim = Math.floor(0x100000000/n)*n; let x; do { crypto.getRandomValues(a); x=a[0]; } while(x>=lim); return x % n; }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+function toast(t){ const el=$('toast'); el.textContent=t; el.style.display='block'; clearTimeout(toast.h); toast.h=setTimeout(()=>el.style.display='none',2200); }
+function show(v){ ['setup','draw','bracket'].forEach(x=>$(x).classList.toggle('on', x===v)); S.phase=v; save(); }
+
+// ---- setup ----
+function parseNames(){ const seen=new Set(); return $('names').value.split('\n').map(s=>s.trim()).filter(s=>s && !seen.has(s.toLowerCase()) && seen.add(s.toLowerCase())); }
+function checkCount(){ const n=parseNames().length; $('count').textContent = n+' teams';
+  const ok = !!ROUNDS[n]; $('startBtn').disabled=!ok;
+  $('msg').textContent = n && !ok ? 'The draw needs exactly 4, 8 or 16 teams.' : ''; }
+$('names').addEventListener('input', checkCount);
+$('demoBtn').onclick = () => { $('names').value = DEMO.join('\n'); checkCount(); };
+async function loadList(fill){
+  try { const r = await fetch('../sponsors.json?'+Date.now()); const j = await r.json();
+    logos = {}; (j.teams||[]).forEach(t=>{ if(t && t.name){ if(t.logo) logos[t.name.toLowerCase()] = t.logo; } });
+    if(fill){ const names=(j.teams||[]).map(t=>t.name).filter(Boolean);
+      if(names.length){ $('names').value = names.join('\n'); checkCount(); toast(names.length+' teams loaded'); }
+      else toast('No teams in the sponsor list yet'); }
+  } catch(e){ if(fill) toast('Could not load the sponsor list'); }
+}
+$('loadBtn').onclick = () => loadList(true);
+$('startBtn').onclick = () => { const t=parseNames(); if(!ROUNDS[t.length]) return;
+  S = {teams:t, pool:t.slice(), slots:new Array(t.length).fill(null), last:-1, phase:'draw'}; renderDraw(); show('draw'); };
+
+// ---- draw ----
+function slotLabel(i){ const r=ROUNDS[S.teams.length][0]; return `${SHORT[r]}${Math.floor(i/2)+1}`; }
+function renderDraw(newIdx){
+  const n=S.teams.length, m=n/2, next=S.slots.indexOf(null);
+  const g=$('matches'); g.style.gridTemplateColumns = m<=2 ? '1fr 1fr' : m<=4 ? '1fr 1fr' : '1fr 1fr 1fr 1fr';
+  g.style.gridTemplateRows = m<=2 ? '1fr' : '1fr 1fr';
+  let h='';
+  for(let k=0;k<m;k++){ const a=S.slots[2*k], b=S.slots[2*k+1]; const cur = next===2*k || next===2*k+1;
+    const row=(t,i)=>`<div class="tm${i===newIdx?' new':''}">${badge(t)}<span class="tn im${t?'':' empty'}">${t?esc(t):'—'}</span></div>`;
+    h += `<div class="m${cur?' cur':''}"><span class="ml im">${slotLabel(2*k)}</span>${row(a,2*k)}<div class="vs im">vs</div>${row(b,2*k+1)}</div>`; }
+  g.innerHTML=h;
+  if(m>4) g.querySelectorAll('.tn').forEach(e=>e.style.fontSize='26px');
+  $('pool').innerHTML = S.pool.length ? '<span class="pl im">Still in the pot</span>'+S.pool.map(t=>`<span class="c">${badge(t)}${esc(t)}</span>`).join('') : '';
+  const done = next<0, li = newIdx!==undefined ? newIdx : next;
+  $('spinLab').textContent = (done && newIdx===undefined) ? 'Draw complete' : `${slotLabel(li)} · ${li%2? 'opponent':'first team'}`;
+  if(newIdx===undefined) $('spinName').textContent = done ? 'See the bracket' : (S.last>=0 ? S.slots[S.last] : 'Ready');
+  $('drawBtn').textContent = done ? 'Bracket' : 'Draw';
+  $('undoBtn').disabled = S.last<0 && S.slots.every(x=>!x);
+}
+function doDraw(){
+  if(rolling) return; const next=S.slots.indexOf(null);
+  if(next<0){ renderBracket(); show('bracket'); return; }
+  rolling=true; $('spinLab').textContent = `${slotLabel(next)} · ${next%2? 'opponent':'first team'}`; const sp=$('spin'); sp.classList.remove('landed'); sp.classList.add('rolling');
+  const pick = rnd(S.pool.length); const team = S.pool[pick];
+  let t=0, step=45; const total = S.pool.length>1 ? 1900 : 300;
+  const tick = () => { $('spinName').textContent = S.pool[(Math.random()*S.pool.length)|0]; t+=step; step*=1.09;
+    if(t<total) setTimeout(tick, step); else land(); };
+  const land = () => { sp.classList.remove('rolling'); void sp.offsetWidth; sp.classList.add('landed');
+    $('spinName').textContent = team; S.pool.splice(pick,1); S.slots[next]=team; S.last=next; save(); renderDraw(next); rolling=false; };
+  tick();
+}
+$('drawBtn').onclick = doDraw; $('spin').onclick = doDraw;
+$('undoBtn').onclick = () => { if(rolling) return; let i=-1; for(let k=S.slots.length-1;k>=0;k--) if(S.slots[k]){ i=k; break; }
+  if(i<0){ show('setup'); return; } S.pool.push(S.slots[i]); S.slots[i]=null; S.last=-1; for(let k=S.slots.length-1;k>=0;k--) if(S.slots[k]){ S.last=k; break; }
+  save(); renderDraw(); };
+addEventListener('keydown', e => { if(S.phase==='draw' && (e.key===' '||e.key==='Enter')){ e.preventDefault(); doDraw(); } });
+
+// ---- bracket ----
+function renderBracket(){
+  const n=S.teams.length, rounds=ROUNDS[n]; let cols='', size=n/2, prev=null;
+  rounds.forEach((r,ri)=>{ let ms='';
+    for(let k=0;k<size;k++){
+      let a,b,wa,wb;
+      if(ri===0){ a=S.slots[2*k]; b=S.slots[2*k+1]; }
+      else { wa=`Winner ${SHORT[rounds[ri-1]]}${2*k+1}`; wb=`Winner ${SHORT[rounds[ri-1]]}${2*k+2}`; }
+      const row=(t,w)=> t ? `<div class="tm">${badge(t)}<span class="tn im">${esc(t)}</span></div>` : `<div class="tm"><span class="wt im">${w}</span></div>`;
+      const lab = r==='GRAND FINAL' ? 'GRAND FINAL' : `${SHORT[r]}${k+1}`;
+      ms += `<div class="bm${r==='GRAND FINAL'?' fin':''}"><div class="ml im">${lab}</div>${row(a,wa)}${row(b,wb)}</div>`; }
+    cols += `<div class="col"><h3 class="im">${r}<br><span style="font-size:16px;color:#fff;letter-spacing:2px">${DATES[r]}</span></h3>${ms}</div>`;
+    size/=2; });
+  $('cols').innerHTML=cols; $('cols').classList.toggle('tight', n>8);
+  $('foot').innerHTML = `${n} teams · <b>1 champion</b> · ₹5,000+ prize pool · live 7 PM IST on YouTube`;
+}
+function resultText(){ const r=ROUNDS[S.teams.length][0]; const lines=[`🏆 LIEBE SENSEI CUP 2027 · BRACKET DRAW`, `${r}S (${DATES[r]}, 7 PM IST):`];
+  for(let k=0;k<S.slots.length/2;k++) lines.push(`${SHORT[r]}${k+1}: ${S.slots[2*k]} vs ${S.slots[2*k+1]}`);
+  const rs=ROUNDS[S.teams.length]; if(rs.length>1){ const nx=rs[1]; lines.push(`Next (${nx}): winner ${SHORT[r]}1 vs winner ${SHORT[r]}2, winner ${SHORT[r]}3 vs winner ${SHORT[r]}4…`); }
+  return lines.join('\n'); }
+$('copyBtn').onclick = async () => { const t=resultText(); try{ await navigator.clipboard.writeText(t); toast('Result copied'); }catch(e){ prompt('Copy the result:', t); } };
+$('backBtn').onclick = () => { renderDraw(); show('draw'); };
+$('resetBtn').onclick = () => { if(confirm('Start a new draw? The current result is cleared.')){ $('names').value=S.teams.join('\n'); S={teams:[],pool:[],slots:[],last:-1,phase:'setup'}; checkCount(); show('setup'); } };
+
+// ---- restore after a reload (a draw in progress is never lost) ----
+loadList(false).then(()=>{ try{ const o=JSON.parse(localStorage.getItem(KEY)||'null');
+  if(o && o.teams && o.teams.length && ROUNDS[o.teams.length]){ S=o; $('names').value=S.teams.join('\n'); checkCount();
+    if(S.phase==='bracket'){ renderBracket(); show('bracket'); } else if(S.phase==='draw'){ renderDraw(); show('draw'); } else show('setup'); }
+  }catch(e){} });
+})();
+</script>
+</body></html>
