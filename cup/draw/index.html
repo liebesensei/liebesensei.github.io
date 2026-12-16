@@ -11,6 +11,7 @@
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;background:#000;color:var(--fg);font-family:'Segoe UI',Roboto,Arial,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 .im{font-family:Impact,'Anton','Arial Black',sans-serif;text-transform:uppercase;letter-spacing:2px}
+#wrap{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;overflow:hidden}
 /* fixed 16:9 stage scaled to the screen, so it looks the same on a phone and on stream */
 #stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;transform-origin:0 0;
   background:radial-gradient(ellipse at 50% 30%,#2a1d05 0%,#0b0b0d 55%,#000 100%);overflow:hidden}
@@ -103,7 +104,7 @@ html,body{height:100%;background:#000;color:var(--fg);font-family:'Segoe UI',Rob
 <body>
 <button id="fsBtn" title="Full screen, sideways">&#x26F6; Full screen</button>
 <div id="rot"><div class="ic">&#x1F4F1;</div><div class="t im">Turn your phone sideways</div><div class="s">The stream is horizontal. Full screen + landscape makes the draw fill the whole stream.</div><button class="btn g" id="rotBtn">Full screen + landscape</button><button class="btn" id="rotSkip" style="font-size:15px;padding:6px 14px">Continue anyway</button></div>
-<div id="stage">
+<div id="wrap"><div id="stage">
   <div class="hdr"><div class="t im">Liebe Sensei Cup 2027</div><div class="s im" id="sub">Bracket draw · <b>live</b></div></div>
 
   <section class="view on" id="setup"><div class="box">
@@ -133,7 +134,7 @@ html,body{height:100%;background:#000;color:var(--fg);font-family:'Segoe UI',Rob
     <div class="foot im" id="foot"></div>
   </section>
   <div id="toast"></div>
-</div>
+</div></div>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
