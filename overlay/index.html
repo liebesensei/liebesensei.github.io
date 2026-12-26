@@ -326,8 +326,20 @@
   const SCENES = !GENERIC && P.get('scenes') !== '0';
   const HATCH = 5, scene = { t: 0, last: 0, won: null, prev: null };
   const eggWins = () => Math.min(HATCH - 1, Math.max(0, Math.round(+store.get('ls_egg', 0)) || 0));
-  const pic = n => 'url(scenes/' + n + '.webp)';
-  if (SCENES) { document.body.classList.add('sc'); try { ['WIN', 'ജയം'].forEach(t => document.fonts.load('800 40px "Anek Malayalam"', t)); } catch (_) {} ['egg0', 'egg1', 'egg2', 'egg3', 'egg4', 'win1', 'win2', 'win3', 'win4', 'hatch1', 'hatch2', 'hatch3', 'loss'].forEach(n => { new Image().src = 'scenes/' + n + '.webp'; }); }
+  // Pictures stay in memory for the whole stream (26 Dec: GitHub lets the phone keep them only 10 min, so a LOSS at minute 20 had to download again and came out plain blue).
+  const PICS = {}, pic = n => 'url(' + (PICS[n] ? PICS[n].src : 'scenes/' + n + '.webp') + ')';
+  async function keepPic(n) {
+    for (let i = 0; !PICS[n]; i++) {
+      try {
+        const r = await fetch('scenes/' + n + '.webp'); if (!r.ok) throw 0;
+        const im = new Image(); im.src = URL.createObjectURL(await r.blob()); await im.decode(); PICS[n] = im;
+        const el = $('scene'); if (scene.img === n && el.classList.contains('on')) el.style.backgroundImage = pic(n);   // it arrived while its screen is up
+        const cd = $('cd'); if (cd && cd.classList.contains('on') && n === 'egg' + eggWins()) cd.style.backgroundImage = pic(n);
+      } catch (_) { await new Promise(ok => setTimeout(ok, Math.min(30000, 3000 * (i + 1)))); }   // try again until it is here
+    }
+  }
+  // the most needed pictures load first, one by one
+  if (SCENES) { document.body.classList.add('sc'); try { ['WIN', 'ജയം'].forEach(t => document.fonts.load('800 40px "Anek Malayalam"', t)); } catch (_) {} (async () => { for (const n of ['loss', 'win' + (eggWins() + 1), 'egg' + eggWins(), 'win1', 'win2', 'win3', 'win4', 'egg0', 'egg1', 'egg2', 'egg3', 'egg4', 'hatch1', 'hatch2', 'hatch3']) if (n !== 'win5') await Promise.race([keepPic(n), new Promise(ok => setTimeout(ok, 8000))]); })(); }
   function eggLeft() { const n = HATCH - eggWins(); return n === 1 ? 'ഒരു ജയം കൂടി = വിരിയും!' : n === HATCH ? HATCH + ' ജയം = മുട്ട വിരിയും!' : n + ' ജയം കൂടി = വിരിയും!'; }
   function sceneHide() {
     clearTimeout(scene.t); const el = $('scene'); if (!el.classList.contains('on')) return;
@@ -335,7 +347,7 @@
   }
   function sceneShow(cls, img, big, mid, ask, sub, ms) {
     clearTimeout(scene.t); const el = $('scene');
-    el.style.backgroundImage = pic(img);
+    scene.img = img; el.style.backgroundImage = pic(img);
     $('scbig').textContent = big; $('scmid').textContent = mid; $('scask').textContent = ask; $('scsub').textContent = sub;
     el.className = 'on ' + cls; document.body.classList.add('scon');
     if (ms) scene.t = setTimeout(sceneHide, ms);
