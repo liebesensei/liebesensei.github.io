@@ -275,8 +275,8 @@
   const $ = id => document.getElementById(id);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (_) { return d; } },
-                  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} } };
+  const store = { get(k, d) { try { const v = localStorage.getItem((DEMO ? 'demo_' : '') + k); return v ? JSON.parse(v) : d; } catch (_) { return d; } },
+                  set(k, v) { try { localStorage.setItem((DEMO ? 'demo_' : '') + k, JSON.stringify(v)); } catch (_) {} } };
   const status = t => { const s = $('status'); s.textContent = t + (P.get('debug') === '1' ? (window.__se ? ' · SE on' : ' · SE off') : ''); s.style.display = (P.get('debug') === '1' || DEMO) ? 'block' : 'none'; if (P.get('debug') === '1') { s.style.fontSize = '20px'; s.style.opacity = '1'; s.style.top = '240px'; } };
   addEventListener('error', e => status('JS error: ' + (e.message || e.type)));
   addEventListener('unhandledrejection', e => status('JS error: ' + ((e.reason && e.reason.message) || e.reason)));
