@@ -189,6 +189,9 @@
   /* pop-ups in egg style: welcome, new subscriber, vote open. One small card between Recall and Recovery, so it never covers kill messages */
   body.sc:not(.vert) #pop { left:572px; top:auto !important; bottom:151px; }
   .toast.egg { position:relative; box-sizing:border-box; width:292px; height:84px; padding:0 8px 0 78px; display:flex; flex-direction:column; justify-content:center; text-align:left; background:#1b4fae; border:5px solid #08102b; border-radius:20px; box-shadow:none; font-family:"Anek Malayalam","Noto Sans Malayalam","Nirmala UI",sans-serif; font-weight:800; line-height:1.15; animation:in .25s ease both; }
+  body.sc .toast:not(.egg):not(.clean) { background:#1b4fae; border-radius:20px; padding:8px 20px 9px; box-shadow:inset 0 0 0 5px #08102b; text-shadow:none; font-family:"Anek Malayalam","Noto Sans Malayalam","Nirmala UI",sans-serif; }   /* queue pick, MVP result, Cup winner: same blue card (26 Dec) */
+  body.sc .toast:not(.egg):not(.clean) .h, body.sc .toast:not(.egg):not(.clean) .s { font-weight:800; -webkit-text-stroke:6px #08102b; paint-order:stroke fill; }
+  body.sc .toast:not(.egg):not(.clean) .h { color:#ffe03a; } body.sc .toast:not(.egg):not(.clean) .s { font-size:22px; color:#fff; margin-top:0; }
   .toast.egg.sub { background:#c4297a; padding:0 8px 0 78px; }
   body:not(.vert):not(.scon):not(.cdon) .toast.egg.sub { left:68px; top:-349px; }   /* top middle during a match, just under the kill messages (y 136-220); under the egg on the big screens (26 Dec, user) */
   .toast.egg img { position:absolute; left:12px; top:4px; width:56px; height:66px; object-fit:contain; }   /* egg fully inside the box, same gap above and below (26 Dec, user) */
