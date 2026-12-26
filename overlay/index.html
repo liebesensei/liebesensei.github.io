@@ -24,10 +24,12 @@
     !start              hide the countdown immediately
     !win / !lose        full screen for 8 s: every win cracks the egg, the 5th hatches it (12 s). A loss never repairs it.
     !end                ending screen until the stream stops (type it about 1 minute before stopping); !end off hides it
+    !egg                show the egg as it is now for 8 s (26 Dec 2026)
     !egg 2              set the egg to 2 wins (fixes a wrong !win); !egg 0 = a new egg. It is kept for the next stream.
                         &scenes=0 in the URL = the old small boxes
     !label HAAT TRYOUTS set the gold label above the countdown (kept after reload); !label off = default
                         (default: "150★ DONE ✓ • SEASON FINALE" through 21 Dec, "SEASON 17 UNBOUND • RANKED" from 22 Dec)
+    !queue              (alone, or !queue show) show the queue box for 30 s
     !queue next 4       call the next 1–4 players from the !join queue into the party (team code); !queue done clears it
     !tipcard            show the tip QR card now (20 s). Manual only since 8 Dec 2026; !tipcard on = automatic every 20 min for this stream, !tipcard off stops it
     !review             after a match: "SENSEI REVIEW" card (1 mistake · 1 good play) top-right for 60 s (8 Dec 2026)
@@ -460,7 +462,7 @@
     }
     else if (arg === 'done') { playQueue.party = []; queueActivity(); }   // the party game is over
     else if (arg === 'reset') { clearTimeout(queueHideTimer); playQueue.open = false; playQueue.players = []; playQueue.party = []; playQueue.visible = false; drawQueue(); }
-    else if (arg === 'show') queueActivity();
+    else if (arg === 'show' || !arg) queueActivity();
     else if (arg === 'hide') { clearTimeout(queueHideTimer); playQueue.visible = false; drawQueue(); }
   }
   /* ---------- prediction ---------- */
@@ -493,9 +495,9 @@
     if (cmd === '!queue') queueCommand(arg, arg2);
     else if (cmd === '!predict' && !pred.open) openPred(Math.max(30, +arg || 180));   // never shorter than 30 s
     else if (cmd === '!close') closePred();
-    else if (cmd === '!clear') { closePred(); clearTimeout(predHideT); pred.votes.clear(); hidePred(); sceneHide(); }
+    else if (cmd === '!clear') { closePred(); clearTimeout(predHideT); pred.votes.clear(); hidePred(); sceneHide(); pred.mode = 'winlose'; pred.labels = ['WIN', 'LOSE']; }
     else if (pred.mode === 'teams' && (cmd === '!win' || cmd === '!winner') && (arg === '1' || arg === '2')) resolvePred(+arg - 1);   // Cup: "!win 2" = team 2 won
-    else if (SCENES && pred.mode === 'mvp' && !pred.open && /^!(win|lose|loss)$/.test(cmd)) { pred.votes.clear(); pred.used = 0; pred.mode = 'winlose'; pred.labels = ['WIN', 'LOSE']; resolvePred(cmd === '!win' ? 0 : 1); }
+    else if (SCENES && (pred.mode === 'mvp' || pred.mode === 'teams' && pred.used) && !pred.open && !arg && /^!(win|lose|loss)$/.test(cmd)) { pred.votes.clear(); pred.used = 0; pred.mode = 'winlose'; pred.labels = ['WIN', 'LOSE']; resolvePred(cmd === '!win' ? 0 : 1); }
     else if (pred.mode === 'winlose' && (cmd === '!win' || cmd === '!lose' || cmd === '!loss')) resolvePred(cmd === '!win' ? 0 : 1);   // !loss is what mods naturally type (13 Dec)
     else if (cmd === '!goal' && +arg > 0) { goal = +arg; drawGoal(); }
     else if (cmd === '!testsub' && subs != null) setSubs(subs + 1);   // test only: the next real check corrects the number
@@ -503,6 +505,7 @@
     else if (cmd === '!start') { cdEnd(false); sceneHide(); }
     else if (cmd === '!end' && SCENES) { if (arg === 'off') sceneHide(); else { cdEnd(false); sceneEnd(); } }
     else if (cmd === '!egg' && SCENES && /^[0-4]$/.test(arg || '')) { store.set('ls_egg', +arg); if ($('cd').classList.contains('on')) { $('cd').style.backgroundImage = pic('egg' + arg); $('cdml').textContent = eggLeft(); } }
+    else if (cmd === '!egg' && SCENES && !arg) sceneShow('small', 'egg' + eggWins(), eggWins() + ' / ' + HATCH + ' ജയം', eggLeft(), 'ഉള്ളിൽ എന്താ? Chat പറയൂ!', '', 8000);   // show the egg as it is now
     else if (cmd === '!tipcard') tipCommand(arg);
   }
 
@@ -675,6 +678,7 @@
       sceneResult(win, !n || oldVotes ? '' : chatSaid === null ? 'Chat 50-50!' : chatSaid === won ? `Chat ${pc}% ശരി!` : 'Chat-ന് തെറ്റി!');
       hidePred(); return;
     }
+    pred.used = Date.now();   // a finished team vote: plain !win / !lose work again
     toast(teams ? `🏆 ${esc(pred.labels[won])} WINS!` : (win ? '🏆 WIN!' : '💀 LOSS'), n ? (chatSaid === null ? 'Chat was split' : (chatSaid === won ? 'Chat was RIGHT ✅' : 'Chat was WRONG ❌')) : '', '', 6000);
     $('pred').classList.add('on');   // show the result even if the box had already auto-closed
     hidePredLater(15000);
