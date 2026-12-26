@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<meta name="robots" content="noindex, nofollow">
+<title>ShadowStream overlay</title>
+<!--
+  ShadowStream browser-widget overlay (23 Nov 2026, PC 2).
+  Paste into ShadowStream → Alerts → widget URL:
+    https://liebesensei.github.io/overlay/?k=YOUR_API_KEY
+  Options: &goal=250  &v=VIDEO_ID (force a stream)  &demo=1 (fake chat for testing)
+           &se=STREAMELEMENTS_OVERLAY_URL (URL-encoded) shows StreamElements alerts (subscriber names) inside this page
+  Chat commands (channel owner or moderators):
+    !predict [seconds]  open WIN/LOSE voting (viewers type 1 or 2; default 180 s)
+    !close              stop voting early
+    !win / !lose (!loss) show whether chat was right
+    !predict Haat eSports vs Kochi Kings [seconds]   Cup: chat backs a team (1 or 2); then !win 1 or !win 2 (16 Dec 2026)
+    !mvp Name1, Name2, Name3 [seconds]   Cup MVP chat vote, 2–5 players (viewers type 1–5, default 120 s);
+                        !mvp close stops voting, !mvp result shows chat's pick, !mvp off hides the box
+    !goal 300           change the subscriber goal for this stream
+    !testsub            test: fake +1 subscriber (toast + chime); the next real check corrects it
+    !countdown 5        start a 5-minute "starting soon" countdown now (chat reaches the page 30–50 s late)
+    !start              hide the countdown immediately
+    !win / !lose        full screen for 8 s: every win cracks the egg, the 5th hatches it (12 s). A loss never repairs it.
+    !end                ending screen until the stream stops (type it about 1 minute before stopping); !end off hides it
+    !egg 2              set the egg to 2 wins (fixes a wrong !win); !egg 0 = a new egg. It is kept for the next stream.
+                        &scenes=0 in the URL = the old small boxes
+    !label HAAT TRYOUTS set the gold label above the countdown (kept after reload); !label off = default
+                        (default: "150★ DONE ✓ • SEASON FINALE" through 21 Dec, "SEASON 17 UNBOUND • RANKED" from 22 Dec)
+    !queue next 4       call the next 1–4 players from the !join queue into the party (team code); !queue done clears it
+    !tipcard            show the tip QR card now (20 s). Manual only since 8 Dec 2026; !tipcard on = automatic every 20 min for this stream, !tipcard off stops it
+    !review             after a match: "SENSEI REVIEW" card (1 mistake · 1 good play) top-right for 60 s (8 Dec 2026)
+    !review went in without vision | smite steal on Overlord   same card with your own two lines; !review off hides it
+  Tip card (7 Dec 2026, Liebe only): StreamDono QR (tip-qr.png). Since 8 Dec MANUAL ONLY: shows only on !tipcard (20 s).
+  &tipmin=N turns the automatic mode on (every N min), &tip=0 turns the card off, &tiptest=1 shows it at load.
+  &sound=0 mutes the subscriber chime.
+  Starting-soon countdown (added 24 Nov 2026, PC 1): shows automatically in the 30 minutes before 7:00 PM IST and
+  disappears at 7:00 ("LIVE NOW"). &cd=19:30 changes the time (IST), &cd=0 turns it off, &day=0 hides "PEAK DAY N",
+  &cdtest=90 forces a 90-second countdown for testing.
+  Other channels (30 Nov 2026): https://liebesensei.github.io/overlay/?k=THEIR_KEY&ch=THEIR_CHANNEL_ID[&name=Their name]
+  gets English text, no automatic countdown (add &cd=19:00 for one in the phone's own time) and no Liebe labels.
+  The page is transparent and draws only small boxes, so the game stays visible.
+-->
+<style>
+  :root { --gold:#ffc61a; --gold2:#ffdf6e; --ink:#fff; --void:rgba(4,4,10,.95); --cyan:#5fe3ff; --red:#ff3b55; --green:#2fe07a; }
+  html, body { margin:0; background:transparent; overflow:hidden; }
+  body { font-family:"Exo 2","Segoe UI",Roboto,"Noto Sans Malayalam","Nirmala UI",sans-serif; color:var(--ink); }
+  #root { position:relative; width:1280px; }
+  .box { position:absolute; background:var(--void); border-radius:12px; box-shadow:0 0 0 2px rgba(255,198,26,.9), 0 0 0 5px rgba(0,0,0,.55), 0 8px 24px rgba(0,0,0,.8); text-shadow:0 1px 3px #000; }
+  /* 1 Dec 2026 (user): boxes and alerts darker and more solid so they stay readable on bright game scenes */
+
+  /* subscriber goal */
+  #goal { left:8px; padding:6px 10px 7px; width:236px; font-size:15px; font-weight:700; letter-spacing:.3px; }
+  #goal .row { display:flex; justify-content:space-between; }
+  #goal .bar { margin-top:5px; height:8px; border-radius:6px; background:rgba(255,255,255,.15); overflow:hidden; }
+  #goal .fill { height:100%; width:0; background:linear-gradient(90deg,var(--gold),var(--gold2)); transition:width 1.2s ease; }
+  /* 2 Dec 2026 (user: goal and chat were blocking the game): goal is a slim see-through strip, chat has no box */
+  #goal.box { background:rgba(4,4,10,.42); box-shadow:0 0 0 1px rgba(255,198,26,.6); padding:3px 8px 4px; width:236px; font-size:13px; }
+  #goal.box .row { text-shadow:0 1px 2px #000, 0 0 4px #000; white-space:nowrap; gap:8px; }
+  #pred.box { background:rgba(4,4,10,.62); }
+  #goal .bar { height:5px !important; margin-top:3px; }
+  #chat.box { background:none; box-shadow:none; padding:0; }
+  #chat .msg { -webkit-text-stroke:3px #000; paint-order:stroke fill; text-shadow:0 2px 4px rgba(0,0,0,.9); }
+  #chat .msg.old { opacity:.7; }
+
+  /* chat */
+  #chat { left:8px; width:300px; padding:8px 10px; display:flex; flex-direction:column; justify-content:flex-end; gap:5px; overflow:hidden; }
+  #chat:empty { display:none; }
+  .msg { font-size:17px; line-height:1.28; animation:in .35s ease both; overflow-wrap:anywhere; text-shadow:0 1px 2px #000; }
+  .msg b { color:var(--gold); font-weight:700; }
+  .msg.mod b { color:var(--cyan); }
+  .msg.owner b { color:#ff8a3d; }
+  .msg.old { opacity:.55; }
+  @keyframes in { from { opacity:0; transform:translateX(-14px); } to { opacity:1; transform:none; } }
+
+  /* prediction */
+  #pred { left:8px; width:300px; padding:9px 12px 10px; display:none; }
+  #pred.on { display:block; animation:in .35s ease both; }
+  #pred .t { font-size:16px; font-weight:800; color:var(--gold); display:flex; justify-content:space-between; }
+  #pred .q { font-size:14px; opacity:.85; margin:2px 0 6px; }
+  #pred .bars { display:flex; height:26px; border-radius:7px; overflow:hidden; font-size:14px; font-weight:800; }
+  #pred .w { background:var(--green); color:#03200e; display:flex; align-items:center; padding-left:8px; white-space:nowrap; transition:flex-grow .6s; }
+  #pred .l { background:var(--red); color:#2a0008; display:flex; align-items:center; justify-content:flex-end; padding-right:8px; white-space:nowrap; transition:flex-grow .6s; }
+  #pred .n { font-size:13px; opacity:.8; margin-top:5px; display:flex; justify-content:space-between; }
+  #pred .res { font-size:20px; font-weight:900; text-align:center; margin-top:6px; display:none; }
+  /* 16 Dec 2026: Cup MVP vote rows (the same box, so it sits where the prediction does) */
+  #pred .opts { display:none; }
+  #pred.mvp .bars { display:none; }
+  #pred.mvp .opts { display:block; }
+  /* the 5-row MVP box is taller: landscape hides the goal bar under it, vertical moves the chat down */
+  body.mvpon:not(.vert) #goal { display:none; }
+  .vert.mvpon #chat { top:1160px !important; }
+  #pred .opt { position:relative; height:26px; margin-top:4px; border-radius:7px; overflow:hidden; background:rgba(255,255,255,.12); font-size:14px; font-weight:800; }
+  #pred .opt i { position:absolute; inset:0 auto 0 0; background:var(--gold); opacity:.85; transition:width .6s; }
+  #pred .opt span { position:relative; display:flex; justify-content:space-between; align-items:center; height:100%; padding:0 8px; white-space:nowrap; text-shadow:0 1px 2px #000; }
+  #pred .opt.top span { color:#fff; }
+
+  #playqueue { right:12px; top:190px; width:270px; padding:10px 12px; display:none; font-size:16px; }
+  #playqueue.on { display:block; }
+  #playqueue strong { color:var(--gold); }
+  #playqueue .names { margin-top:6px; line-height:1.45; overflow-wrap:anywhere; }
+  #playqueue .party { margin-top:7px; padding-top:6px; border-top:1px solid rgba(255,198,26,.45); color:var(--green); font-weight:800; line-height:1.4; overflow-wrap:anywhere; }
+  .vert #playqueue { top:694px; right:40px; width:500px; font-size:28px; }   /* 28 Nov: moved up from 1050 px, it overlapped the chat box */
+  .vert.qon #pred { width:620px !important; }   /* queue showing: prediction box takes the left half, queue the right */
+
+  /* pop-ups */
+  #pop { position:absolute; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:8px; pointer-events:none; }
+  .toast { background:rgba(3,3,8,.97); border-radius:14px; padding:10px 22px 11px; text-align:center; text-shadow:0 2px 4px #000; box-shadow:0 0 0 3px var(--gold), 0 0 0 7px rgba(0,0,0,.6), 0 10px 34px rgba(0,0,0,.9); animation:pop .45s cubic-bezier(.2,1.4,.4,1) both; white-space:nowrap; }
+  .toast .h { font-size:22px; font-weight:900; color:var(--gold); }
+  .toast .s { font-size:16px; margin-top:2px; }
+  .toast.sub { background:linear-gradient(180deg,#14040a,#050207 70%); box-shadow:0 0 0 4px var(--red), 0 0 0 9px rgba(0,0,0,.7), 0 0 60px rgba(255,59,85,.75), 0 12px 40px rgba(0,0,0,.95); padding:16px 40px 18px; }
+  .toast.sub .h { font-size:34px; color:#fff; letter-spacing:.5px; }
+  .toast.sub .s { font-size:19px; color:var(--gold2); font-weight:700; }
+  .toast.out { animation:out .4s ease both; }
+  /* 2 Dec 2026 (user): PREDICTION OPEN pop-up has no box, only outlined text, like the chat */
+  .toast.clean { background:none; box-shadow:none; }
+  .toast.clean .h, .toast.clean .s { -webkit-text-stroke:5px #000; paint-order:stroke fill; text-shadow:0 3px 6px rgba(0,0,0,.9); }
+  .toast.clean .s { font-weight:700; }
+  @keyframes pop { from { opacity:0; transform:scale(.6) translateY(-10px); } to { opacity:1; transform:none; } }
+  @keyframes out { to { opacity:0; transform:translateY(-12px); } }
+
+  /* starting-soon countdown */
+  #cd { position:absolute; left:0; top:0; width:1280px; display:none; align-items:flex-start; justify-content:center; box-sizing:border-box; padding-top:118px; background:rgba(6,6,14,.62); }
+  body:not(.vert).cdon #pop { top:8px !important; }   /* keep welcome pop-ups above the card */
+  #cd.on { display:flex; animation:fade .6s ease both; }
+  #cd.out { animation:fadeout .8s ease both; }
+  #cd .card { text-align:center; padding:22px 54px 24px; border-radius:20px; background:rgba(3,3,8,.96); box-shadow:0 0 0 3px var(--gold), 0 0 60px rgba(255,198,26,.35); }
+  #cd .day { font-size:22px; font-weight:900; letter-spacing:3px; color:#111; background:var(--gold); display:inline-block; padding:3px 14px; border-radius:6px; }
+  #cd .lbl { font-size:30px; font-weight:900; letter-spacing:4px; margin-top:10px; }
+  #cd .time { font-size:118px; font-weight:900; line-height:1; color:var(--gold); font-variant-numeric:tabular-nums; text-shadow:0 0 30px rgba(255,198,26,.45); margin:6px 0 4px; }
+  #cd .ml { font-size:26px; font-weight:700; }
+  #cd .hi { font-size:20px; opacity:.85; margin-top:6px; }
+  #cd.go .time { font-size:84px; color:#fff; animation:pop .5s cubic-bezier(.2,1.4,.4,1) both; }
+  @keyframes fade { from { opacity:0; } to { opacity:1; } }
+  @keyframes fadeout { to { opacity:0; } }
+  /* vertical: the card sits in the game area at the top; the widgets below stay visible */
+  .vert #cd { padding-top:28px; }
+  .vert #cd .card { padding:24px 70px 28px; }
+  .vert #cd .day { font-size:32px; } .vert #cd .lbl { font-size:42px; } .vert #cd .time { font-size:170px; }
+  .vert #cd .ml { font-size:38px; } .vert #cd .hi { font-size:30px; } .vert #cd.go .time { font-size:120px; }
+
+  /* tip card (7 Dec 2026, user): QR to the StreamDono page, 15 s every 20 min, same slot as the play queue */
+  #tip { right:12px; top:190px; display:none; align-items:center; gap:10px; padding:8px 12px 8px 8px; width:auto; }
+  #tip.on { display:flex; animation:in .35s ease both; }
+  #tip.out { animation:fadeout .6s ease both; }
+  #tip img { width:96px; height:96px; border-radius:6px; display:block; image-rendering:pixelated; }
+  #tip .h { font-size:17px; font-weight:900; color:var(--gold); white-space:nowrap; }
+  #tip .s { font-size:15px; font-weight:700; margin-top:3px; white-space:nowrap; }
+  #tip .s b { color:var(--cyan); }
+  #tip .x { font-size:12px; opacity:.75; margin-top:3px; white-space:nowrap; }
+  .vert #tip { top:694px; right:40px; gap:18px; padding:14px 22px 14px 14px; }
+  .vert #tip img { width:170px; height:170px; }
+  .vert #tip .h { font-size:32px; } .vert #tip .s { font-size:28px; } .vert #tip .x { font-size:22px; }
+
+  /* Sensei review card (8 Dec 2026, user): after each match, 1 mistake + 1 good play. Top-right between matches. */
+  #review { right:12px; top:12px; width:370px; padding:10px 15px 11px; display:none; }
+  #review.on { display:block; animation:in .35s ease both; }
+  #review.out { animation:fadeout .6s ease both; }
+  #review .h { font-size:24px; font-weight:900; color:var(--gold); letter-spacing:.5px; white-space:nowrap; }
+  #review .r { font-size:20px; font-weight:700; margin-top:6px; line-height:1.25; overflow-wrap:anywhere; }
+  #review .r.bad::before { content:'❌ '; } #review .r.good::before { content:'✅ '; }
+  #review .x { font-size:15px; opacity:.85; margin-top:6px; }
+  .vert #review { left:40px; right:40px; top:28px; width:auto; padding:22px 30px 24px; }
+  .vert #review .h { font-size:40px; } .vert #review .r { font-size:34px; margin-top:12px; } .vert #review .x { font-size:26px; margin-top:12px; }
+
+  /* Big screens: the EGG (26 Dec 2026, user: keep the app panel; screens must hold the viewer).
+     Every win cracks it, 5 wins hatch it. They cover only the game area, never the ShadowStream panel. Static pictures: no heat. */
+  #scene { position:absolute; left:0; top:0; width:1280px; display:none; overflow:hidden; background:#123a86 center top/1280px auto no-repeat; }
+  #scene.on { display:block; } #scene.out { animation:fadeout .5s ease both; }
+  #scene > div { position:absolute; left:40px; white-space:nowrap; line-height:1.1; font-family:"Anek Malayalam","Noto Sans Malayalam","Nirmala UI",sans-serif; font-weight:800; -webkit-text-stroke:14px #08102b; paint-order:stroke fill; text-shadow:none; }
+  #scbig { top:22px; font-size:190px; letter-spacing:-3px; color:#ffe03a; -webkit-text-stroke-width:26px !important; }
+  #scmid { top:236px; font-size:54px; }
+  #scene #scask { top:332px; font-size:44px; color:#08102b; background:#ffe03a; border:6px solid #08102b; border-radius:20px; padding:10px 22px 2px; transform:rotate(-2deg); transform-origin:0 50%; -webkit-text-stroke:0; }
+  #scsub { top:436px; font-size:36px; }
+  #scene.loss #scbig { color:#ff4757; }
+  #scene.small #scbig { font-size:90px; top:40px; -webkit-text-stroke-width:20px !important; } #scene.small #scmid { top:182px; } #scene.small #scask { top:276px; } #scene.small #scsub { top:386px; }
+  body.scon #goal, body.scon #pred, body.scon #playqueue, body.scon #tip, body.scon #review, body.sc.cdon:not(.vert) #goal, body.sc.cdon:not(.vert) #pred { visibility:hidden; }
+  body.sc:not(.vert).scon #pop, body.sc:not(.vert).cdon #pop { left:985px !important; }
+  body.sc #cd { background:#123a86 center top/1280px auto no-repeat; } body.sc #cd.on { animation:none; }
+  body.sc #cd .card { position:absolute; left:40px; top:18px; padding:0; text-align:left; background:none; box-shadow:none; white-space:nowrap; font-family:"Anek Malayalam","Noto Sans Malayalam","Nirmala UI",sans-serif; font-weight:800; -webkit-text-stroke:14px #08102b; paint-order:stroke fill; text-shadow:none; }
+  body.sc #cd .day { font-size:34px; font-weight:800; letter-spacing:0; color:#fff; background:none; padding:0; display:block; -webkit-text-stroke-width:10px; }
+  body.sc #cd .lbl { display:none; }
+  body.sc #cd .time { font-size:200px; font-weight:800; letter-spacing:-4px; line-height:.95; margin:10px 0 0; color:#ffe03a; text-shadow:none; -webkit-text-stroke-width:26px; }
+  body.sc #cd .ml { font-size:52px; font-weight:800; line-height:1.15; margin-top:6px; }
+  body.sc #cd .hi { font-size:44px; font-weight:800; opacity:1; display:inline-block; margin-top:22px; color:#08102b; background:#ffe03a; border:6px solid #08102b; border-radius:20px; padding:10px 22px 2px; transform:rotate(-2deg); transform-origin:0 50%; -webkit-text-stroke:0; }
+  body.sc #cd.go .time { font-size:140px; line-height:1.35; color:#ffe03a; animation:none; }
+
+  /* pop-ups in egg style: welcome, new subscriber, vote open. One small card between Recall and Recovery, so it never covers kill messages */
+  body.sc:not(.vert) #pop { left:572px; top:auto !important; bottom:151px; }
+  .toast.egg { position:relative; box-sizing:border-box; width:292px; height:84px; padding:0 8px 0 78px; display:flex; flex-direction:column; justify-content:center; text-align:left; background:#1b4fae; border:5px solid #08102b; border-radius:20px; box-shadow:none; font-family:"Anek Malayalam","Noto Sans Malayalam","Nirmala UI",sans-serif; font-weight:800; line-height:1.15; animation:in .25s ease both; }
+  .toast.egg.sub { background:#c4297a; padding:0 8px 0 78px; }
+  .toast.egg img { position:absolute; left:12px; top:4px; width:56px; height:66px; object-fit:contain; }   /* egg fully inside the box, same gap above and below (26 Dec, user) */
+  .toast.egg .h, .toast.egg.sub .h { font-size:28px; font-weight:800; color:#ffe03a; letter-spacing:0; overflow:hidden; text-overflow:ellipsis; -webkit-text-stroke:7px #08102b; paint-order:stroke fill; text-shadow:none; }
+  .toast.egg .h.long { font-size:22px; line-height:32px; }
+  .toast.egg .s, .toast.egg.sub .s { font-size:26px; font-weight:800; color:#fff; margin-top:0; -webkit-text-stroke:7px #08102b; paint-order:stroke fill; text-shadow:none; }
+  .vert .toast.egg { zoom:1.9; } .vert .toast.egg .h { font-size:28px; } .vert .toast.egg .h.long { font-size:22px; } .vert .toast.egg .s { font-size:26px; }
+  /* the other boxes in the same colours (same places and sizes as before) */
+  body.sc #pred.box, body.sc #playqueue.box, body.sc #tip.box, body.sc #review.box { background:#1b4fae; box-shadow:0 0 0 5px #08102b; border-radius:16px; text-shadow:0 1px 2px #08102b; }
+  body.sc { --gold:#ffe03a; --gold2:#ffe03a; }
+  /* 26 Dec (user): prediction background is half see-through (not solid, not fully clear) */
+  body.sc #pred.box { background:rgba(27,79,174,.45); box-shadow:0 0 0 3px rgba(8,16,43,.55); text-shadow:none; }
+  body.sc #pred .t, body.sc #pred .q, body.sc #pred .n, body.sc #pred .res { -webkit-text-stroke:5px #08102b; paint-order:stroke fill; opacity:1; font-weight:800; }
+  body.sc #pred .bars { box-shadow:0 0 0 3px #08102b; }
+  body.sc #goal.box { background:rgba(8,16,43,.6); box-shadow:0 0 0 2px #08102b; }
+
+  #se { position:absolute; left:0; top:0; pointer-events:none; }
+  #se iframe { border:0; background:transparent; transform-origin:0 0; }
+  #status { position:absolute; right:8px; font-size:12px; opacity:.6; background:rgba(0,0,0,.5); padding:2px 6px; border-radius:6px; display:none; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Malayalam:wght@800&display=swap">
+</head>
+<body>
+<div id="root">
+  <div id="cd"><div class="card">
+    <div class="day" id="cdday"></div>
+    <div class="lbl" id="cdlbl">STARTING SOON</div>
+    <div class="time" id="cdtime">0:00</div>
+    <div class="ml" id="cdml">7 PM-ന് തുടങ്ങും 🔥</div>
+    <div class="hi" id="cdhi">Chat-ൽ ഹായ് പറയൂ 👋 · Ask WHY anytime</div>
+  </div></div>
+  <div id="scene"><div id="scbig"></div><div id="scmid"></div><div id="scask"></div><div id="scsub"></div></div>
+  <div id="goal" class="box"><div class="row"><span>🎯 SUBSCRIBER GOAL</span><span id="gnum">–</span></div><div class="bar"><div class="fill" id="gfill"></div></div></div>
+  <div id="pred" class="box">
+    <div class="t"><span>🔮 PREDICT THE MATCH</span><span id="ptime"></span></div>
+    <div class="q">Type <b>1</b> = WIN 🏆 &nbsp;·&nbsp; <b>2</b> = LOSE 💀</div>
+    <div class="bars"><div class="w" id="pw">WIN 50%</div><div class="l" id="pl">50% LOSE</div></div>
+    <div class="opts" id="popts"></div>
+    <div class="n"><span id="pn">0 votes</span><span id="pst">voting open</span></div>
+    <div class="res" id="pres"></div>
+  </div>
+  <div id="playqueue" class="box"><strong id="queuehead"></strong><div class="names" id="queuenames"></div><div class="party" id="queueparty" style="display:none"></div></div>
+  <div id="tip" class="box"><img src="tip-qr.png" alt=""><div><div class="h">☕ SUPPORT SENSEI</div><div class="s">Scan, or type <b>!tip</b> in chat</div><div class="x">Optional · നന്ദി 🙏</div></div></div>
+  <div id="review" class="box"><div class="h" id="rvh"></div><div class="r bad" id="rvbad"></div><div class="r good" id="rvgood"></div><div class="x" id="rvx"></div></div>
+  <div id="chat" class="box"></div>
+  <div id="pop"></div>
+  <div id="se"></div>
+  <div id="status"></div>
+</div>
+<script>
+(() => {
+  'use strict';
+  const P = new URLSearchParams(location.search);
+  const KEY = P.get('k') || '';
+  const LIEBE = 'UCQwQP5w9J6kIuN7tw7f952A';
+  const CHANNEL = P.get('ch') || LIEBE;
+  // 30 Nov 2026 (ShadowStream for every streamer): any other channel gets the English, no-countdown version.
+  // Liebe Sensei's own link (no &ch=) is unchanged. &lang=ml / &lang=en can force either text set.
+  const GENERIC = P.get('lang') ? P.get('lang') !== 'ml' : CHANNEL !== LIEBE;
+  const HOST = (P.get('name') || '').slice(0, 24).toUpperCase();
+  const DEMO = P.get('demo') === '1' || P.get('demo') === '2';   // demo=2: no result typed (tests the auto-close)
+  let goal = +P.get('goal') || (GENERIC ? 250 : 1000);
+  const SOUND = P.get('sound') !== '0';   // &sound=0 mutes the subscriber chime
+
+  /* short two-note chime made in code (no audio file, no copyright) */
+  let actx = null;
+  function chime() {
+    if (!SOUND) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      const t0 = actx.currentTime + 0.02;
+      [[1046.5, 0], [1568, 0.14], [2093, 0.28]].forEach(([f, d]) => {
+        const o = actx.createOscillator(), g = actx.createGain();
+        o.type = 'triangle'; o.frequency.value = f;
+        g.gain.setValueAtTime(0, t0 + d);
+        g.gain.linearRampToValueAtTime(0.28, t0 + d + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0008, t0 + d + 0.55);
+        o.connect(g).connect(actx.destination);
+        o.start(t0 + d); o.stop(t0 + d + 0.6);
+      });
+    } catch (_) {}
+  }
+  const API = 'https://www.googleapis.com/youtube/v3/';
+  const $ = id => document.getElementById(id);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (_) { return d; } },
+                  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} } };
+  const status = t => { const s = $('status'); s.textContent = t + (P.get('debug') === '1' ? (window.__se ? ' · SE on' : ' · SE off') : ''); s.style.display = (P.get('debug') === '1' || DEMO) ? 'block' : 'none'; if (P.get('debug') === '1') { s.style.fontSize = '20px'; s.style.opacity = '1'; s.style.top = '240px'; } };
+  addEventListener('error', e => status('JS error: ' + (e.message || e.type)));
+  addEventListener('unhandledrejection', e => status('JS error: ' + ((e.reason && e.reason.message) || e.reason)));
+
+  /* ---------- layout: horizontal 1280×720 (game on top, ShadowStream panel 144 px at the bottom)
+                 or vertical 1280×2276 (game on top, free middle, panel in the bottom 35%) ---------- */
+  function layout() {
+    const W = innerWidth || 1280, H = innerHeight || 720;
+    const h = H * 1280 / W;                       // height in our 1280-wide CSS space
+    $('root').style.height = h + 'px';
+    const vertical = h > 1000;
+    $('scene').style.height = $('cd').style.height = (vertical ? 1280 / (20 / 9) + 8 : h - 144) + 'px';   // dim only the game area, not the app panel or widgets
+    const g = $('goal').style, c = $('chat').style, p = $('pred').style, pop = $('pop').style, st = $('status').style;
+    st.top = '6px';
+    if (!vertical) {
+      // under the minimap; chat + prediction in the grass area bottom-left, above the app panel
+      const panelTop = h - 144;
+      g.top = '190px';
+      c.bottom = (h - panelTop + 6) + 'px'; c.top = 'auto'; c.maxHeight = "120px"; c.width = '300px';
+      p.bottom = (h - panelTop + 6 + 156) + 'px'; p.top = 'auto';
+      pop.top = '58px';
+    } else {
+      const gameBottom = 1280 / (20 / 9) + 8;     // ~584 for a 20:9 phone
+      const panelTop = h * 0.65;
+      const free = panelTop - gameBottom;
+      g.top = (gameBottom + 14) + 'px'; g.left = '40px'; g.width = '1160px'; g.fontSize = '30px';
+      document.querySelector('#goal .bar').style.height = '16px';
+      p.top = (gameBottom + 110) + 'px'; p.left = '40px'; p.width = '1160px'; p.fontSize = '';
+      $('pred').classList.add('big');
+      c.top = (gameBottom + 430) + 'px'; c.bottom = 'auto'; c.left = '40px'; c.width = '1160px';
+      c.maxHeight = '230px';
+      pop.top = (gameBottom + 690) + 'px';
+      document.body.classList.add('vert');
+    }
+  }
+  const vcss = document.createElement('style');
+  vcss.textContent = `.vert .msg{font-size:34px}.vert .toast .h{font-size:44px}.vert .toast .s{font-size:30px}.vert .toast.sub .h{font-size:56px}
+    .vert #pred .t{font-size:32px}.vert #pred .q{font-size:28px}.vert #pred .bars{height:52px;font-size:28px}.vert #pred .n{font-size:24px}.vert #pred .res{font-size:40px}.vert #pred .opt{height:52px;font-size:28px;margin-top:8px}`;
+  document.head.appendChild(vcss);
+  addEventListener('resize', layout); layout();
+
+  /* ---------- big screens: the egg (Liebe only) ---------- */
+  const SCENES = !GENERIC && P.get('scenes') !== '0';
+  const HATCH = 5, scene = { t: 0, last: 0, won: null, prev: null };
+  const eggWins = () => Math.min(HATCH - 1, Math.max(0, Math.round(+store.get('ls_egg', 0)) || 0));
+  const pic = n => 'url(scenes/' + n + '.webp)';
+  if (SCENES) { document.body.classList.add('sc'); try { ['WIN', 'ജയം'].forEach(t => document.fonts.load('800 40px "Anek Malayalam"', t)); } catch (_) {} ['egg0', 'egg1', 'egg2', 'egg3', 'egg4', 'win1', 'win2', 'win3', 'win4', 'hatch1', 'hatch2', 'hatch3', 'loss'].forEach(n => { new Image().src = 'scenes/' + n + '.webp'; }); }
+  function eggLeft() { const n = HATCH - eggWins(); return n === 1 ? 'ഒരു ജയം കൂടി = വിരിയും!' : n === HATCH ? HATCH + ' ജയം = മുട്ട വിരിയും!' : n + ' ജയം കൂടി = വിരിയും!'; }
+  function sceneHide() {
+    clearTimeout(scene.t); const el = $('scene'); if (!el.classList.contains('on')) return;
+    el.classList.add('out'); scene.t = setTimeout(() => { el.className = ''; document.body.classList.remove('scon'); pump(); }, 500);
+  }
+  function sceneShow(cls, img, big, mid, ask, sub, ms) {
+    clearTimeout(scene.t); const el = $('scene');
+    el.style.backgroundImage = pic(img);
+    $('scbig').textContent = big; $('scmid').textContent = mid; $('scask').textContent = ask; $('scsub').textContent = sub;
+    el.className = 'on ' + cls; document.body.classList.add('scon');
+    if (ms) scene.t = setTimeout(sceneHide, ms);
+  }
+  function sceneResult(win, vote) {
+    // two people typing the same result within 2 min count once; a different result within 2 min corrects the first one
+    if (Date.now() - scene.last < 120000) { if (win === scene.won) return; if (scene.prev) { store.set('ls_egg', scene.prev[0]); store.set('ls_hatched', scene.prev[1]); } }
+    scene.last = Date.now(); scene.won = win; scene.prev = [eggWins(), +store.get('ls_hatched', 0) || 0];
+    if (!win) return sceneShow('loss', 'loss', 'LOSS', 'ഹ ഹ ഹ! ' + vote, 'എവിടെ തെറ്റി? Chat പറയൂ!', eggLeft(), 8000);
+    const n = eggWins() + 1;
+    if (n < HATCH) { store.set('ls_egg', n); return sceneShow('win', 'win' + n, 'WIN!', eggLeft(), 'ഉള്ളിൽ എന്താ? Chat പറയൂ!', vote, 8000); }
+    const k = (+store.get('ls_hatched', 0) || 0) + 1; store.set('ls_hatched', k); store.set('ls_egg', 0);   // the next win starts a new egg
+    sceneShow('win small', 'hatch' + ((k - 1) % 3 + 1), 'വിരിഞ്ഞു!', HATCH + ' ജയം! ഇതാണ് ഉള്ളിൽ!', 'പേര് എന്ത് വേണം? Chat പറയൂ!', vote, 12000);
+  }
+  function sceneEnd() {
+    // next live: tomorrow, but never Wednesday (no stream). 6 h back, so a stream that ends after midnight still counts as tonight.
+    const thu = new Date(Date.now() + (5.5 - 6) * 3600000).getUTCDay() === 2, n = eggWins();
+    sceneShow('small', 'egg' + n, n ? (thu ? 'വ്യാഴം വിരിയുമോ?' : 'നാളെ വിരിയുമോ?') : 'അടുത്ത മുട്ട!', 'Live: ' + (thu ? 'വ്യാഴം' : 'നാളെ') + ' 7 PM', 'Subscribe ചെയ്യൂ, miss ആകില്ല!', n ? eggLeft() : 'ഉള്ളിൽ എന്താ?', 0);
+  }
+
+  /* ---------- pop-ups (queued) ---------- */
+  const queue = []; let showing = 0;
+  function toast(h, s, cls = '', ms = 5000, long = false) { queue.push({ h, s, cls, ms, long }); pump(); }
+  function pump() {
+    const max = document.body.classList.contains('sc') || document.body.classList.contains('cdon') && !document.body.classList.contains('vert') ? 1 : 2;   // one at a time above the countdown card
+    if (showing >= max || !queue.length) return;
+    const t = queue.shift(); showing++;
+    const el = document.createElement('div'); el.className = 'toast ' + t.cls;
+    el.innerHTML = (/\begg\b/.test(t.cls) ? `<img src="scenes/${/sub/.test(t.cls) ? 'face2' : 'face1'}.svg" alt="">` : '') + `<div class="h${t.long ? ' long' : ''}">${t.h}</div>${t.s ? `<div class="s">${t.s}</div>` : ''}`;
+    $('pop').appendChild(el);
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.remove(); showing--; pump(); }, 400); }, t.ms);
+  }
+
+  /* ---------- chat ---------- */
+  const seen = new Set(store.get('ls_seen', []));
+  function chatLine(name, text, role) {
+    const box = $('chat');
+    const el = document.createElement('div'); el.className = 'msg ' + (role || '');
+    el.innerHTML = `<b>${esc(String(name).replace(/^@/, ''))}</b> ${esc(text)}`;
+    box.appendChild(el);
+    while (box.children.length > 3) box.firstChild.remove();
+    setTimeout(() => { el.style.transition = 'opacity 1s'; el.style.opacity = 0; setTimeout(() => el.remove(), 1100); }, 25000);   // each line leaves after 25 s
+    [...box.children].forEach((m, i, a) => m.classList.toggle("old", i < a.length - 2));
+    clearTimeout(box._t); box.style.opacity = 1;
+    box._t = setTimeout(() => { box.style.transition = 'opacity 1.5s'; box.style.opacity = 0; setTimeout(() => { box.innerHTML = ''; box.style.opacity = 1; box.style.transition = ''; }, 1600); }, 25000);
+  }
+  function handle(m) {
+    const name = m.name.replace(/^@/, ''), text = (m.text || '').trim();
+    const role = m.owner ? 'owner' : (m.mod ? 'mod' : '');
+    const boss = m.owner || m.mod;
+    if (/^!join$/i.test(text)) { queueJoin(m.id, name); return; }
+    if (/^!leave$/i.test(text)) { queueLeave(m.id); return; }
+    // "!predict 1" / "!predict 2" is a viewer (or mod) trying to vote, not a new prediction.
+    const pv = text.match(/^!predict\s+([12])$/i);
+    if (pv) { if (pred.open && pred.mode !== 'mvp') vote(m.id, +pv[1] - 1); return; }
+    // Cup (16 Dec 2026): "!predict Haat eSports vs Kochi Kings [seconds]" keeps the team names as typed.
+    const pt = text.match(/^!predict\s+(.+?)\s+vs\.?\s+(.+?)(?:\s+(\d{2,4}))?$/i);
+    if (boss && pt) { if (!pred.open) openPred(Math.max(30, +pt[3] || 180), 'teams', [pt[1], pt[2]]); return; }
+    const mv = text.match(/^!mvp(?:\s+(.+))?$/i);
+    if (boss && mv) { mvpCommand((mv[1] || '').trim()); return; }
+    // !label keeps the owner's capitals: "!label HAAT TRYOUTS" sets the countdown label, "!label off" goes back to the default.
+    const lb = text.match(/^!label(?:\s+(.+))?$/i);
+    if (boss && lb) { const v = (lb[1] || '').trim(); store.set('ls_cdlabel', /^(off|reset|default)?$/i.test(v) ? '' : v.slice(0, 40)); drawLabel(); return; }
+    // !review keeps the owner's/mod's own text: "!review went in without vision | smite steal on Overlord"
+    const rv = text.match(/^!review(?:\s+(.+))?$/i);
+    if (boss && rv) { reviewCommand((rv[1] || '').trim()); return; }
+    if (boss && text.startsWith('!')) return command(text.toLowerCase());
+    if (pred.open && /^[1-5]$/.test(text) && +text <= pred.labels.length) { vote(m.id, +text - 1); return; }
+    if (!m.owner && m.id && !seen.has(m.id)) {
+      seen.add(m.id); store.set('ls_seen', [...seen].slice(-5000));
+      if (SCENES) toast(esc(name), 'സ്വാഗതം!', 'egg', 5000, name.length > 12);
+      else toast(`👋 Welcome, ${esc(name)}!`, GENERIC ? 'Thanks for coming · say hi in chat!' : 'ആദ്യമായി വന്നതിന് നന്ദി · Ask WHY in chat!');
+    }
+    if (text) chatLine(name, text, role);
+  }
+
+  /* Play with Sensei: local to this browser, starts closed on reload. */
+  // party = the players called in with "!queue next N" (up to 4: the user plus 4 = a full 5-player team code party)
+  const playQueue = { open:false, visible:false, players:[], party:[] };
+  function drawQueue() {
+    $('playqueue').classList.toggle('on', playQueue.visible);
+    document.body.classList.toggle('qon', playQueue.visible);
+    $('queuehead').textContent = `${GENERIC ? (HOST ? 'PLAY WITH ' + HOST : 'PLAY WITH ME') : 'PLAY WITH SENSEI'} · ${playQueue.open ? 'OPEN' : 'CLOSED'} (${playQueue.players.length})`;
+    $('queuenames').textContent = playQueue.players.length ? playQueue.players.slice(0,5).map((p,i) => `${i+1}. ${p.name}`).join(' · ') : (playQueue.open ? 'Type !join to play' : 'Queue empty');
+    $('queueparty').textContent = playQueue.party.length ? `IN THE PARTY: ${playQueue.party.join(' · ')}` : '';
+    $('queueparty').style.display = playQueue.party.length ? '' : 'none';
+  }
+  let queueHideTimer = 0;
+  function queueActivity() {
+    clearTimeout(queueHideTimer);
+    playQueue.visible = true; drawQueue();
+    queueHideTimer = setTimeout(() => { playQueue.visible = false; drawQueue(); }, 30000);
+  }
+  function queueJoin(id, name) {
+    if (!playQueue.open || !id || playQueue.players.some(p => p.id === id) || playQueue.players.length >= 100) return;
+    playQueue.players.push({id, name: String(name).slice(0,40)}); queueActivity();
+  }
+  function queueLeave(id) { const before = playQueue.players.length; playQueue.players = playQueue.players.filter(p => p.id !== id); if (playQueue.players.length !== before) queueActivity(); }
+  function queueCommand(arg, n) {
+    if (arg === 'open') { playQueue.open = true; queueActivity(); }
+    else if (arg === 'close') { playQueue.open = false; queueActivity(); }
+    else if (arg === 'next') {                  // "!queue next" = 1 player, "!queue next 4" = up to 4 (team code party)
+      const k = Math.min(4, Math.max(1, Math.floor(+n) || 1));
+      if (playQueue.players.length) {
+        const picked = playQueue.players.splice(0, k).map(p => p.name);
+        playQueue.party = picked;
+        toast(picked.length > 1 ? 'TEAM CODE: JOIN NOW' : 'NEXT PLAYER', esc(picked.join(' · ')));
+        queueActivity();
+      }
+    }
+    else if (arg === 'done') { playQueue.party = []; queueActivity(); }   // the party game is over
+    else if (arg === 'reset') { clearTimeout(queueHideTimer); playQueue.open = false; playQueue.players = []; playQueue.party = []; playQueue.visible = false; drawQueue(); }
+    else if (arg === 'show') queueActivity();
+    else if (arg === 'hide') { clearTimeout(queueHideTimer); playQueue.visible = false; drawQueue(); }
+  }
+  /* ---------- prediction ---------- */
+  // mode: 'winlose' (1 = WIN, 2 = LOSE), 'teams' (Cup: 1 = team A, 2 = team B) or 'mvp' (2–5 players)
+  const pred = { open: false, votes: new Map(), until: 0, timer: 0, mode: 'winlose', labels: ['WIN', 'LOSE'] };
+  const clip = s => String(s).trim().slice(0, 22);
+  function mvpCommand(arg) {
+    const low = arg.toLowerCase();
+    if (low === 'close') { if (pred.mode === 'mvp') closePred(); return; }
+    if (low === 'off') { if (pred.mode === 'mvp') { closePred(); clearTimeout(predHideT); hidePred(); } return; }
+    if (low === 'result' || low === 'results') { if (pred.mode === 'mvp') mvpResult(); return; }
+    const sec = arg.match(/\s(\d{2,4})$/); const list = (sec ? arg.slice(0, sec.index) : arg).split(/[,|]/).map(clip).filter(Boolean).slice(0, 5);
+    if (list.length < 2) return;   // needs at least 2 players: "!mvp Aju, Rahul, Nithin"
+    closePred(); openPred(Math.max(30, sec ? +sec[1] : 120), 'mvp', list);
+  }
+  function mvpResult() {
+    closePred();
+    const c = counts(); const best = Math.max(...c.per);
+    const r = $('pres'); r.style.display = 'block';
+    if (!c.n) { r.textContent = 'No votes this time'; }
+    else {
+      const tops = pred.labels.filter((_, i) => c.per[i] === best);
+      r.innerHTML = `CHAT'S MVP: <span style="color:var(--gold)">${esc(tops.join(' & '))}</span>`;
+      toast("🏅 CHAT'S MVP PICK", `${esc(tops.join(' & '))} · ${Math.round(best * 100 / c.n)}% of ${c.n} votes`, '', 8000);
+    }
+    $('pst').textContent = 'final votes'; $('pred').classList.add('on'); document.body.classList.add('mvpon'); hidePredLater(30000);
+  }
+  function command(t) {
+    const [cmd, arg, arg2] = t.split(/\s+/);
+    if (cmd === '!queue') queueCommand(arg, arg2);
+    else if (cmd === '!predict' && !pred.open) openPred(Math.max(30, +arg || 180));   // never shorter than 30 s
+    else if (cmd === '!close') closePred();
+    else if (cmd === '!clear') { closePred(); clearTimeout(predHideT); pred.votes.clear(); hidePred(); sceneHide(); }
+    else if (pred.mode === 'teams' && (cmd === '!win' || cmd === '!winner') && (arg === '1' || arg === '2')) resolvePred(+arg - 1);   // Cup: "!win 2" = team 2 won
+    else if (pred.mode === 'winlose' && (cmd === '!win' || cmd === '!lose' || cmd === '!loss')) resolvePred(cmd === '!win' ? 0 : 1);   // !loss is what mods naturally type (13 Dec)
+    else if (cmd === '!goal' && +arg > 0) { goal = +arg; drawGoal(); }
+    else if (cmd === '!testsub' && subs != null) setSubs(subs + 1);   // test only: the next real check corrects the number
+    else if (cmd === '!countdown') cdStart(Date.now() + (+arg > 0 ? +arg : 5) * 60000, true);
+    else if (cmd === '!start') { cdEnd(false); sceneHide(); }
+    else if (cmd === '!end' && SCENES) { if (arg === 'off') sceneHide(); else { cdEnd(false); sceneEnd(); } }
+    else if (cmd === '!egg' && SCENES && /^[0-4]$/.test(arg || '')) { store.set('ls_egg', +arg); if ($('cd').classList.contains('on')) { $('cd').style.backgroundImage = pic('egg' + arg); $('cdml').textContent = eggLeft(); } }
+    else if (cmd === '!tipcard') tipCommand(arg);
+  }
+
+  /* ---------- tip card (Liebe only; 7 Dec 2026) ----------
+     MANUAL ONLY since 8 Dec 2026 (user: "make it manual only"; it popped up out of nowhere):
+     !tipcard = show the StreamDono QR now for 20 s, while the user says why ("…support ചെയ്യാം, type !tip").
+     Optional automatic mode: !tipcard on (every 20 min for this stream) or &tipmin=N in the URL; !tipcard off stops it.
+     The automatic mode skips a turn (retries in 1 min) while the countdown, play queue or review card is showing. */
+  const tip = { on: !GENERIC && P.get('tip') !== '0' && !!P.get('tipmin'), next: 0, hideT: 0 };
+  const TIP_EVERY = (+P.get('tipmin') || 20) * 60000, TIP_FIRST = (P.get('tipmin') ? 1 : 10) * 60000, TIP_SHOW = 20000;
+  /* ---------- Sensei review card (8 Dec 2026) ----------
+     After a match: !review = card with "1 mistake · 1 good play" for 60 s.
+     !review <mistake> | <good play> = the same card with your own two lines (a mod can type it for you).
+     !review off = hide now. &review=0 turns the command off. */
+  const review = { hideT: 0, on: P.get('review') !== '0' };
+  function reviewCommand(arg) {
+    if (!review.on) return;
+    const el = $('review'); clearTimeout(review.hideT);
+    if (/^(off|hide|stop)$/i.test(arg)) { el.classList.remove('on', 'out'); document.body.classList.remove('rvon'); return; }
+    const [bad, good] = arg ? arg.split('|').map(s => s.trim().slice(0, 70)) : [];
+    $('rvh').textContent = GENERIC ? '🎓 MATCH REVIEW' : '🎓 SENSEI REVIEW';
+    $('rvbad').textContent = bad || (GENERIC ? '1 MISTAKE from that game' : '1 MISTAKE · ഒരു തെറ്റ്');
+    $('rvgood').textContent = good || (GENERIC ? '1 GOOD PLAY from that game' : '1 GOOD PLAY · ഒരു നല്ല play');
+    $('rvx').textContent = GENERIC ? 'From the last match · ask WHY in chat' : 'കഴിഞ്ഞ match-ൽ നിന്ന് · Ask WHY in chat';
+    $('tip').classList.remove('on', 'out');
+    el.classList.remove('out'); el.classList.add('on'); document.body.classList.add('rvon');
+    review.hideT = setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.classList.remove('on', 'out'); document.body.classList.remove('rvon'); }, 600); }, 60000);
+  }
+  if (P.get('reviewtest')) reviewCommand(P.get('reviewtest') === '1' ? '' : P.get('reviewtest'));   // &reviewtest=1 (or text with |) shows it at load
+
+  function tipShow(force) {
+    const busy = document.body.classList.contains('cdon') || playQueue.visible || document.body.classList.contains('rvon');
+    if (busy && !force) { tip.next = Date.now() + 60000; return; }
+    const el = $('tip'); clearTimeout(tip.hideT);
+    el.classList.remove('out'); el.classList.add('on');
+    tip.hideT = setTimeout(() => { el.classList.add('out'); setTimeout(() => el.classList.remove('on', 'out'), 600); }, TIP_SHOW);
+    tip.next = Date.now() + TIP_EVERY;
+  }
+  function tipCommand(arg) {
+    if (GENERIC) return;
+    if (arg === 'off') { tip.on = false; clearTimeout(tip.hideT); $('tip').classList.remove('on', 'out'); }
+    else if (arg === 'on') { tip.on = true; tip.next = Date.now() + TIP_EVERY; }
+    else tipShow(true);
+  }
+  tip.next = Date.now() + TIP_FIRST;
+  if (P.get('tiptest') === '1' && !GENERIC) tipShow(true);   // &tiptest=1 shows it straight away
+  setInterval(() => { if (tip.on && Date.now() >= tip.next) tipShow(false); }, 5000);
+  // the queue uses the same slot: hide the tip card when the queue appears
+  new MutationObserver(() => { if (playQueue.visible) $('tip').classList.remove('on', 'out'); }).observe($('playqueue'), { attributes: true, attributeFilter: ['class'] });
+
+  /* ---------- starting-soon countdown (shows in the 30 min before 7:00 PM IST) ---------- */
+  // Liebe: India time. Others: the streamer's phone time (this page runs on their phone).
+  const IST = GENERIC ? -new Date().getTimezoneOffset() * 60000 : 5.5 * 3600000;
+  const cdParam = P.get('cd');
+  const cdOff = cdParam === '0' || (GENERIC && !/^\d{1,2}:\d{2}$/.test(cdParam || ''));   // others: only with &cd=HH:MM
+  // 6:30 PM test week (user, 7 Dec 2026): 8–14 Dec the default start is 6:30 PM IST, then 7 PM again.
+  const istDay = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+  const testWeek = !GENERIC && istDay >= '2026-12-08' && istDay <= '2026-12-14';
+  const [cdH, cdM] = /^\d{1,2}:\d{2}$/.test(cdParam || '') ? cdParam.split(':').map(Number) : (testWeek ? [18, 30] : [19, 0]);
+  const cd = { until: 0, timer: 0, manual: false, done: false };
+  function istTarget() {                       // today's start time (IST) as a UTC timestamp
+    const ist = new Date(Date.now() + IST);
+    return Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate(), cdH, cdM) - IST;
+  }
+  function peakDay() {                         // Peak Day 1 = 20 Nov 2026 (IST)
+    const d = Math.floor((Date.now() + IST - Date.UTC(2026, 10, 20)) / 86400000) + 1;
+    return d >= 1 && d <= 400 ? d : 0;
+  }
+  // Gold label above "STARTING SOON" (28 Nov 2026, PC 1). Order: !label from chat (owner/mod, kept after reload)
+  // > &label= in the URL > "PEAK DAY N" until 28 Nov > "150★ DONE ✓ • SEASON FINALE" through 21 Dec > "SEASON 17 UNBOUND • RANKED" from 22 Dec. &day=0 hides it.
+  function cdLabel() {
+    if (P.get('day') === '0') return '';
+    const chatLabel = store.get('ls_cdlabel', '');
+    if (chatLabel) return chatLabel;
+    if (P.get('label')) return P.get('label').slice(0, 40);
+    if (GENERIC) return '';
+    if (Date.now() + IST < Date.UTC(2026, 10, 29)) { const d = peakDay(); return d ? `PEAK DAY ${d}` : ''; }
+    if (istDay <= '2026-12-21') return '150★ DONE ✓ • SEASON FINALE';
+    return 'SEASON 17 UNBOUND • RANKED';
+  }
+  function drawLabel() { const l = cdLabel(); $('cdday').textContent = l; $('cdday').style.display = l ? '' : 'none'; }
+  function cdStart(until, manual) {
+    cd.until = until; cd.manual = manual; cd.done = false;
+    drawLabel();
+    $('cdlbl').textContent = 'STARTING SOON';
+    const t = new Date(until + IST), hh = t.getUTCHours(), mm = t.getUTCMinutes();
+    $('cdml').textContent = `${(hh % 12) || 12}${mm ? ':' + String(mm).padStart(2, '0') : ''} ${hh < 12 ? 'AM' : 'PM'}${GENERIC ? ' · starting soon 🔥' : '-ന് തുടങ്ങും 🔥'}`;
+    $('cdhi').style.display = '';
+    if (SCENES) { $('cd').style.backgroundImage = pic('egg' + eggWins()); $('cdml').textContent = eggLeft(); $('cdhi').textContent = 'ഉള്ളിൽ എന്താ? Chat പറയൂ!'; }
+    $('cd').classList.remove('go', 'out'); $('cd').classList.add('on'); document.body.classList.add('cdon');
+    clearInterval(cd.timer); cd.timer = setInterval(cdTick, 250); cdTick();
+  }
+  function cdTick() {
+    const s = Math.ceil((cd.until - Date.now()) / 1000);
+    if (s <= 0) return cdEnd(true);
+    $('cdtime').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+  function cdEnd(showGo) {
+    clearInterval(cd.timer); cd.done = true;
+    const el = $('cd'); if (!el.classList.contains('on')) return;
+    const hide = () => { el.classList.add('out'); setTimeout(() => { el.classList.remove('on', 'out', 'go'); document.body.classList.remove('cdon'); }, 800); };
+    if (!showGo) return hide();
+    el.classList.add('go'); $('cdlbl').textContent = "LET'S GO!"; $('cdtime').textContent = SCENES ? "LET'S GO!" : 'LIVE NOW 🔥';
+    $('cdml').textContent = SCENES ? eggLeft() : GENERIC ? "Let's play! 🎮" : 'ഇനി തുടങ്ങാം! 🎮'; $('cdhi').style.display = 'none';
+    setTimeout(hide, 4000);
+  }
+  function cdAuto() {                          // runs once on load and every 20 s
+    if (cdOff || cd.manual || cd.done) return;
+    const target = istTarget(), left = target - Date.now();
+    if (left > 0 && left <= 30 * 60000 && !$('cd').classList.contains('on')) cdStart(target, false);
+  }
+  if (SCENES && P.get('scene')) ({ win: () => sceneResult(true, 'Chat 68% ശരി!'), loss: () => sceneResult(false, 'Chat-ന് തെറ്റി!'), end: sceneEnd }[P.get('scene')] || (() => {}))();   // &scene=win|loss|end = test
+  if (+P.get('cdtest') > 0) cdStart(Date.now() + P.get('cdtest') * 1000, true);
+  else { cdAuto(); setInterval(cdAuto, 20000); }
+  function openPred(sec, mode = 'winlose', labels = ['WIN', 'LOSE']) {
+    clearTimeout(predHideT);   // a new prediction cancels any pending auto-close
+    pred.open = true; pred.votes.clear(); pred.until = Date.now() + sec * 1000;
+    pred.mode = mode; pred.labels = labels.map(clip); $('ptime').textContent = '';
+    $('pred').classList.toggle('mvp', mode === 'mvp'); document.body.classList.toggle('mvpon', mode === 'mvp');
+    const L = pred.labels;
+    $('pred').querySelector('.t span').textContent = mode === 'mvp' ? '🏅 CUP MVP · CHAT VOTE' : mode === 'teams' ? '🔮 WHO WINS?' : '🔮 PREDICT THE MATCH';
+    $('pred').querySelector('.q').innerHTML = mode === 'winlose' ? 'Type <b>1</b> = WIN 🏆 &nbsp;·&nbsp; <b>2</b> = LOSE 💀'
+      : mode === 'teams' ? `Type <b>1</b> = ${esc(L[0])} &nbsp;·&nbsp; <b>2</b> = ${esc(L[1])}` : `Type the number of your MVP (1–${L.length})`;
+    $('pres').style.display = 'none'; $('pst').textContent = 'voting open';
+    $('pred').classList.add('on'); drawPred();
+    clearInterval(pred.timer);
+    pred.timer = setInterval(() => { const s = Math.max(0, Math.round((pred.until - Date.now()) / 1000)); $('ptime').textContent = s ? `⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : ''; if (!s) closePred(); }, 500);
+    if (!SCENES || mode !== 'winlose') toast(mode === 'mvp' ? '🏅 MVP VOTE OPEN' : '🔮 PREDICTION OPEN', mode === 'winlose' ? 'Type 1 = WIN · 2 = LOSE'
+      : mode === 'teams' ? `Type 1 = ${esc(L[0])} · 2 = ${esc(L[1])}` : `Type 1–${L.length} in chat`, 'clean', 4500);
+  }
+  // One hide timer for the box, so an old timer never closes a newer prediction.
+  let predHideT = 0;
+  function hidePred() { $('pred').classList.remove('on'); document.body.classList.remove('mvpon'); }
+  function hidePredLater(ms) { clearTimeout(predHideT); predHideT = setTimeout(hidePred, ms); }
+  function closePred() {
+    if (!pred.open) return;
+    pred.open = false; clearInterval(pred.timer);
+    $('ptime').textContent = '🔒'; $('pst').textContent = 'voting closed · waiting for result';
+    hidePredLater(60000);   // auto-close the box 60 s after voting ends if no !win / !lose comes
+  }
+  // One vote per viewer; voting again changes it. Value = option index (0 = WIN / team 1 / player 1).
+  function vote(id, idx) { pred.votes.set(id || Math.random(), idx); drawPred(); }
+  function counts() { const per = pred.labels.map(() => 0); pred.votes.forEach(v => { if (v < per.length) per[v]++; }); const n = per.reduce((a, b) => a + b, 0); return { w: per[0], l: per[1] || 0, n, per }; }
+  function drawPred() {
+    const { w, l, n, per } = counts(); const wp = n ? Math.round(w * 100 / n) : 50;
+    if (pred.mode === 'mvp') {
+      const best = Math.max(...per);
+      $('popts').innerHTML = pred.labels.map((name, i) => { const p = n ? Math.round(per[i] * 100 / n) : 0;
+        return `<div class="opt${n && per[i] === best ? ' top' : ''}"><i style="width:${p}%"></i><span><b>${i + 1}. ${esc(name)}</b><b>${p}%</b></span></div>`; }).join('');
+    }
+    $('pw').style.flexGrow = Math.max(wp, 12); $('pl').style.flexGrow = Math.max(100 - wp, 12);
+    $('pw').textContent = `${pred.labels[0]} ${wp}%`; $('pl').textContent = `${100 - wp}% ${pred.labels[1]}`;
+    $('pn').textContent = `${n} vote${n === 1 ? '' : 's'}`;
+  }
+  // won = index of the winning option (0 = WIN / team 1, 1 = LOSE / team 2)
+  function resolvePred(won) {
+    closePred();
+    const { w, l, n } = counts();
+    const chatSaid = w === l ? null : (w > l ? 0 : 1);
+    const teams = pred.mode === 'teams', win = won === 0;
+    const r = $('pres'); r.style.display = 'block';
+    $('pst').textContent = teams ? `RESULT: ${pred.labels[won]} WINS 🏆` : (win ? 'RESULT: WIN 🏆' : 'RESULT: LOSE 💀');
+    if (!n) r.textContent = 'No votes this time';
+    else if (chatSaid === null) r.textContent = 'Chat was split 50/50 🤝';
+    else r.innerHTML = chatSaid === won ? '<span style="color:var(--green)">Chat was RIGHT ✅</span>' : '<span style="color:var(--red)">Chat was WRONG ❌</span>';
+    if (SCENES && !teams) {
+      const pc = n ? Math.round((win ? w : l) * 100 / n) : 0;
+      sceneResult(win, !n ? '' : chatSaid === null ? 'Chat 50-50!' : chatSaid === won ? `Chat ${pc}% ശരി!` : 'Chat-ന് തെറ്റി!');
+      hidePred(); return;
+    }
+    toast(teams ? `🏆 ${esc(pred.labels[won])} WINS!` : (win ? '🏆 WIN!' : '💀 LOSS'), n ? (chatSaid === null ? 'Chat was split' : (chatSaid === won ? 'Chat was RIGHT ✅' : 'Chat was WRONG ❌')) : '', '', 6000);
+    $('pred').classList.add('on');   // show the result even if the box had already auto-closed
+    hidePredLater(15000);
+  }
+
+  /* ---------- subscriber goal ---------- */
+  let subs = store.get('ls_subs', null);
+  // an old goal in the link (&goal=250) that is already passed: use the next one. Only at the start, so a goal reached live stays on screen
+  let goalChecked = false;
+  const nextGoal = n => { if (!GENERIC && n >= goal) goal = [1000, 2000, 5000, 10000].find(g => g > n) || n + 5000; };
+  if (subs != null) nextGoal(subs);
+  function drawGoal() {
+    if (subs == null) return;
+    $('gnum').textContent = `${subs} / ${goal}`;
+    $('gfill').style.width = Math.min(100, subs * 100 / goal) + '%';
+  }
+  /* StreamElements alerts (named subscribers) embedded in this page; ShadowStream has only one widget slot */
+  const SE = (() => { try { const u = new URL(P.get('se') || ''); return u.protocol === 'https:' && /(^|\.)streamelements\.com$/.test(u.hostname) ? u.href : ''; } catch (_) { return ''; } })();
+  window.__se = !!SE;
+  if (P.get('se') && !SE) window.__se = false, setTimeout(() => status('SE link not accepted (must start with https://streamelements.com/)'), 3000);
+  let lastSubAt = 0;
+  if (SE) {
+    const W = +P.get('sew') || 1920, H = +P.get('seh') || 1080, s = 1280 / W;
+    const mk = hidden => {
+      const f = document.createElement('iframe');
+      f.src = SE; f.width = W; f.height = H; f.style.transform = `scale(${s})`;
+      f.style.position = 'absolute'; f.style.left = '0'; f.style.top = '0';
+      if (hidden) f.style.opacity = '0';
+      f.setAttribute('allow', 'autoplay'); f.setAttribute('scrolling', 'no');
+      $('se').appendChild(f); return f;
+    };
+    let cur = mk(false);
+    // 11 Dec 2026: on a 3.5 h stream the StreamElements frame stopped showing named alerts (its connection likely dropped).
+    // Every ~20 min (&ser=minutes, 0 = off) load a fresh frame hidden behind the old one, then swap, so no alert is missed;
+    // skip while a subscriber just arrived (its named alert may be playing).
+    const every = P.has('ser') ? +P.get('ser') : 20;
+    if (every > 0) setInterval(() => {
+      if (Date.now() - lastSubAt < 90000) return;
+      const nf = mk(true);
+      nf.addEventListener('load', () => setTimeout(() => {
+        nf.style.opacity = '1'; cur.remove(); cur = nf; window.__seRefreshes = (window.__seRefreshes || 0) + 1;
+      }, 8000), { once: true });
+    }, Math.max(1, every) * 60000);
+  }
+  function setSubs(n) {
+    if (!goalChecked) { goalChecked = true; nextGoal(n); }
+    // With StreamElements on, it shows the big named alert; ours becomes a small counter toast so nothing doubles up.
+    if (subs != null && n > subs) {
+      if (!(SCENES && SE)) chime(); lastSubAt = Date.now();
+      if (SCENES && SE) { /* the StreamElements alert shows the name: one alert is enough */ }
+      else if (SCENES) toast(`+${n - subs} SUBSCRIBER`, `${n} / ${goal}`, 'egg sub', 6500, true);
+      else if (SE) toast(`🎉 +${n - subs} subscriber${n - subs > 1 ? 's' : ''}`, `${n} / ${goal}`, '', 4000);
+      else toast(n - subs > 1 ? `🎉 ${n - subs} NEW SUBSCRIBERS!` : '🎉 NEW SUBSCRIBER!', `Thank you! · ${n} / ${goal}`, 'sub', 6500);
+    }
+    subs = n; store.set('ls_subs', n); drawGoal();
+  }
+  drawGoal();
+
+  /* ---------- YouTube Data API ---------- */
+  async function api(path, params) {
+    const u = new URL(API + path); Object.entries({ ...params, key: KEY }).forEach(([k, v]) => u.searchParams.set(k, v));
+    const r = await fetch(u, { referrerPolicy: 'strict-origin-when-cross-origin' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error((j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || r.status); e.status = r.status; throw e; }
+    return j;
+  }
+  async function pollSubs() {
+    for (;;) {
+      try { const j = await api('channels', { part: 'statistics', id: CHANNEL }); const n = +j.items[0].statistics.subscriberCount; if (n) setSubs(n); }
+      catch (e) { status('subs: ' + e.message); }
+      await sleep(90000);
+    }
+  }
+  async function findLiveChat() {
+    if (P.get('v')) {
+      const j = await api('videos', { part: 'liveStreamingDetails', id: P.get('v') });
+      return j.items[0] && j.items[0].liveStreamingDetails && j.items[0].liveStreamingDetails.activeLiveChatId;
+    }
+    const uploads = 'UU' + CHANNEL.slice(2);
+    const pl = await api('playlistItems', { part: 'contentDetails', playlistId: uploads, maxResults: 25 });
+    const ids = pl.items.map(i => i.contentDetails.videoId).join(',');
+    const v = await api('videos', { part: 'liveStreamingDetails', id: ids });
+    // Upcoming scheduled streams also have an open chat, so only take one that has actually started and not ended.
+    const live = v.items.filter(i => { const d = i.liveStreamingDetails; return d && d.activeLiveChatId && d.actualStartTime && !d.actualEndTime; })
+      .sort((a, b) => Date.parse(b.liveStreamingDetails.actualStartTime) - Date.parse(a.liveStreamingDetails.actualStartTime))[0];
+    return live && live.liveStreamingDetails.activeLiveChatId;
+  }
+  async function pollChat() {
+    let chatId = null;
+    while (!chatId) {
+      try { chatId = await findLiveChat(); } catch (e) { status('find: ' + e.message); }
+      if (!chatId) { status('waiting for the live stream…'); await sleep(60000); }
+    }
+    status('chat connected');
+    let token = '', first = true, polls = 0, total = 0;
+    for (;;) {
+      try {
+        const j = await api('liveChat/messages', { liveChatId: chatId, part: 'snippet,authorDetails', maxResults: 200, ...(token ? { pageToken: token } : {}) });
+        token = j.nextPageToken;
+        const items = j.items || [];
+        polls++; total += items.length;
+        status(`chat ✓ …${chatId.slice(-6)} · poll ${polls} · got ${items.length} (total ${total})` + (items.length ? ` · last: ${(items[items.length - 1].snippet.type || '').replace('Event', '')}` : ''));
+        const fresh = first ? items.slice(-3) : items;   // on connect, show only the last 3 without welcomes
+        for (const it of fresh) {
+          const s = it.snippet, a = it.authorDetails;
+          if (s.type !== 'textMessageEvent' && s.type !== 'superChatEvent') continue;
+          const m = { id: a.channelId, name: a.displayName, text: s.displayMessage, owner: a.isChatOwner, mod: a.isChatModerator };
+          try {
+            if (first) { seen.add(m.id); if (!(m.owner || m.mod) || !m.text.startsWith('!')) chatLine(m.name, m.text, m.owner ? 'owner' : m.mod ? 'mod' : ''); }
+            else handle(m);
+          } catch (err) { status('render error: ' + err.message); }
+        }
+        if (first) { items.forEach(it => seen.add(it.authorDetails.channelId)); store.set('ls_seen', [...seen].slice(-5000)); first = false; }
+        await sleep(Math.max(+j.pollingIntervalMillis || 0, 9000));   // ≥9 s keeps a 3–4 h stream inside the free daily quota
+      } catch (e) {
+        status('chat: ' + e.message);
+        if (/liveChatEnded|liveChatNotFound|forbidden/i.test(e.message)) { await sleep(60000); return pollChat(); }
+        await sleep(20000);
+      }
+    }
+  }
+
+  /* ---------- demo mode (no key needed) ---------- */
+  async function demo() {
+    status('DEMO MODE');
+    subs = subs || 202; drawGoal();
+    const fake = [['Arjun_K', 'bro which build for kongming?'], ['Nikhil 07', 'hii sensei 👋'], ['Rahul.mallu', 'jungle path kaanikku'], ['Fathima', '1'], ['Akhil', 'nice gank 🔥']];
+    let i = 0;
+    const tick = () => { const [n, t] = fake[i++ % fake.length]; handle({ id: 'demo' + (i % 7), name: n, text: t }); };
+    tick(); setInterval(tick, 4000);
+    setTimeout(() => handle({ id: 'own', name: 'Liebe Sensei', text: '!predict 40', owner: true }), 6000);
+    setInterval(() => { if (pred.open) for (let k = 0; k < 2; k++) vote('v' + Math.random(), pred.mode === 'mvp' ? Math.floor(Math.random() * pred.labels.length) : (Math.random() > .35 ? 0 : 1)); }, 1500);
+    if (P.get('demo') === '1') setTimeout(() => handle({ id: 'own', name: 'Liebe Sensei', text: '!win', owner: true }), 30000);
+    setTimeout(() => setSubs(subs + 1), 12000);
+  }
+
+  if (DEMO) { window.__handle = handle; demo(); }   // demo only: tests can send chat lines with window.__handle({...})
+  else if (!KEY) status('Add ?k=YOUR_API_KEY to the URL');
+  else { pollSubs(); pollChat(); }
+})();
+</script>
+</body>
+</html>
