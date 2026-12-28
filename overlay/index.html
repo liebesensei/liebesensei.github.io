@@ -404,7 +404,7 @@
     if (/^!leave$/i.test(text)) { queueLeave(m.id); return; }
     // "!predict 1" / "!predict 2" is a viewer (or mod) trying to vote, not a new prediction.
     const pv = text.match(/^!predict\s+([12])$/i);
-    if (pv) { if (pred.open && pred.mode !== 'mvp') vote(m.id, +pv[1] - 1); return; }
+    if (pv) { if (pred.open && pred.mode !== 'mvp') vote(m.id, +pv[1] - 1, name); return; }
     // Cup (16 Dec 2026): "!predict Haat eSports vs Kochi Kings [seconds]" keeps the team names as typed.
     const pt = text.match(/^!predict\s+(.+?)\s+vs\.?\s+(.+?)(?:\s+(\d{2,4}))?$/i);
     if (boss && pt) { if (!pred.open) openPred(Math.max(30, +pt[3] || 180), 'teams', [pt[1], pt[2]]); return; }
@@ -417,7 +417,7 @@
     const rv = text.match(/^!review(?:\s+(.+))?$/i);
     if (boss && rv) { reviewCommand((rv[1] || '').trim()); return; }
     if (boss && text.startsWith('!')) return command(text.toLowerCase());
-    if (pred.open && /^[1-5]$/.test(text) && +text <= pred.labels.length) { vote(m.id, +text - 1); return; }
+    if (pred.open && /^[1-5]$/.test(text) && +text <= pred.labels.length) { vote(m.id, +text - 1, name); return; }
     if (!m.owner && m.id && !seen.has(m.id)) {
       seen.add(m.id); store.set('ls_seen', [...seen].slice(-5000));
       if (SCENES) toast(esc(name), 'സ്വാഗതം!', 'egg', 5000, name.length > 12);
@@ -467,7 +467,8 @@
   }
   /* ---------- prediction ---------- */
   // mode: 'winlose' (1 = WIN, 2 = LOSE), 'teams' (Cup: 1 = team A, 2 = team B) or 'mvp' (2–5 players)
-  const pred = { open: false, votes: new Map(), until: 0, timer: 0, mode: 'winlose', labels: ['WIN', 'LOSE'] };
+  const pred = { open: false, votes: new Map(), names: new Map(), until: 0, timer: 0, mode: 'winlose', labels: ['WIN', 'LOSE'] };
+  const predictors = new Map();
   const clip = s => String(s).trim().slice(0, 22);
   function mvpCommand(arg) {
     const low = arg.toLowerCase();
@@ -622,7 +623,7 @@
   else { cdAuto(); setInterval(cdAuto, 20000); }
   function openPred(sec, mode = 'winlose', labels = ['WIN', 'LOSE']) {
     clearTimeout(predHideT);   // a new prediction cancels any pending auto-close
-    pred.open = true; pred.votes.clear(); pred.until = Date.now() + sec * 1000;
+    pred.open = true; pred.votes.clear(); pred.names.clear(); pred.until = Date.now() + sec * 1000;
     pred.used = 0; pred.mode = mode; pred.labels = labels.map(clip); $('ptime').textContent = '';
     $('pred').classList.toggle('mvp', mode === 'mvp'); document.body.classList.toggle('mvpon', mode === 'mvp');
     const L = pred.labels;
@@ -647,7 +648,12 @@
     hidePredLater(60000);   // auto-close the box 60 s after voting ends if no !win / !lose comes
   }
   // One vote per viewer; voting again changes it. Value = option index (0 = WIN / team 1 / player 1).
-  function vote(id, idx) { pred.votes.set(id || Math.random(), idx); drawPred(); }
+  function vote(id, idx, name) {
+    const key = id || Math.random();
+    pred.votes.set(key, idx);
+    if (name) pred.names.set(key, String(name).replace(/^@/, '').slice(0, 20));
+    drawPred();
+  }
   function counts() { const per = pred.labels.map(() => 0); pred.votes.forEach(v => { if (v < per.length) per[v]++; }); const n = per.reduce((a, b) => a + b, 0); return { w: per[0], l: per[1] || 0, n, per }; }
   function drawPred() {
     const { w, l, n, per } = counts(); const wp = n ? Math.round(w * 100 / n) : 50;
@@ -664,18 +670,33 @@
   function resolvePred(won) {
     closePred();
     const { w, l, n } = counts();
+    let topP = null;
+    if (n > 0) {
+      pred.votes.forEach((choice, vid) => {
+        if (choice !== won) return;
+        const vname = pred.names.get(vid);
+        if (!vname) return;
+        const cur = predictors.get(vid) || { name: vname, pts: 0 };
+        cur.name = vname; cur.pts += 1;
+        predictors.set(vid, cur);
+      });
+      predictors.forEach(p => { if (!topP || p.pts > topP.pts) topP = p; });
+    }
+    const topTag = topP ? ` · ⭐ ${topP.name} ${topP.pts}pt` : '';
     const chatSaid = w === l ? null : (w > l ? 0 : 1);
     const teams = pred.mode === 'teams', win = won === 0;
     const r = $('pres'); r.style.display = 'block';
     $('pst').textContent = teams ? `RESULT: ${pred.labels[won]} WINS 🏆` : (win ? 'RESULT: WIN 🏆' : 'RESULT: LOSE 💀');
     if (!n) r.textContent = 'No votes this time';
-    else if (chatSaid === null) r.textContent = 'Chat was split 50/50 🤝';
-    else r.innerHTML = chatSaid === won ? '<span style="color:var(--green)">Chat was RIGHT ✅</span>' : '<span style="color:var(--red)">Chat was WRONG ❌</span>';
+    else if (chatSaid === null) r.innerHTML = `Chat was split 50/50 🤝${topP ? ` <span style="color:var(--gold)">· ⭐ ${esc(topP.name)} ${topP.pts}pt</span>` : ''}`;
+    else r.innerHTML = (chatSaid === won ? '<span style="color:var(--green)">Chat was RIGHT ✅</span>' : '<span style="color:var(--red)">Chat was WRONG ❌</span>')
+      + (topP ? ` <span style="color:var(--gold)">· ⭐ ${esc(topP.name)} ${topP.pts}pt</span>` : '');
     if (SCENES && !teams) {
       if (!pred.used) pred.used = Date.now();
       const oldVotes = Date.now() - pred.used > 120000;
       const pc = n ? Math.round((win ? w : l) * 100 / n) : 0;
-      sceneResult(win, !n || oldVotes ? '' : chatSaid === null ? 'Chat 50-50!' : chatSaid === won ? `Chat ${pc}% ശരി!` : 'Chat-ന് തെറ്റി!');
+      const baseVote = !n || oldVotes ? '' : chatSaid === null ? 'Chat 50-50!' : chatSaid === won ? `Chat ${pc}% ശരി!` : 'Chat-ന് തെറ്റി!';
+      sceneResult(win, baseVote ? baseVote + topTag : '');
       hidePred(); return;
     }
     pred.used = Date.now();   // a finished team vote: plain !win / !lose work again
@@ -773,7 +794,7 @@
       if (!chatId) { status('waiting for the live stream…'); await sleep(60000); }
     }
     status('chat connected');
-    let token = '', first = true, polls = 0, total = 0;
+    let token = '', first = true, polls = 0, total = 0, lastChatAt = Date.now();
     for (;;) {
       try {
         const j = await api('liveChat/messages', { liveChatId: chatId, part: 'snippet,authorDetails', maxResults: 200, ...(token ? { pageToken: token } : {}) });
@@ -782,6 +803,7 @@
         polls++; total += items.length;
         status(`chat ✓ …${chatId.slice(-6)} · poll ${polls} · got ${items.length} (total ${total})` + (items.length ? ` · last: ${(items[items.length - 1].snippet.type || '').replace('Event', '')}` : ''));
         const fresh = first ? items.slice(-3) : items;   // on connect, show only the last 3 without welcomes
+        if (!first && fresh.some(it => it.snippet.type === 'textMessageEvent' || it.snippet.type === 'superChatEvent')) lastChatAt = Date.now();
         for (const it of fresh) {
           const s = it.snippet, a = it.authorDetails;
           if (s.type !== 'textMessageEvent' && s.type !== 'superChatEvent') continue;
@@ -792,7 +814,9 @@
           } catch (err) { status('render error: ' + err.message); }
         }
         if (first) { items.forEach(it => seen.add(it.authorDetails.channelId)); store.set('ls_seen', [...seen].slice(-5000)); first = false; }
-        await sleep(Math.max(+j.pollingIntervalMillis || 0, 9000));   // ≥9 s keeps a 3–4 h stream inside the free daily quota
+        const activeChat = pred.open || playQueue.visible || (Date.now() - lastChatAt < 120000);
+        const minWait = activeChat ? 9000 : ($('cd').classList.contains('on') ? 25000 : 18000);
+        await sleep(Math.max(+j.pollingIntervalMillis || 0, minWait));   // ≥9 s active, 18–25 s quiet to stretch free daily quota past 6 h
       } catch (e) {
         status('chat: ' + e.message);
         if (/liveChatEnded|liveChatNotFound|forbidden/i.test(e.message)) { await sleep(60000); return pollChat(); }
@@ -815,6 +839,12 @@
     setTimeout(() => setSubs(subs + 1), 12000);
   }
 
+  window.__onAppMatchResult = kind => {
+    const cmd = /^win$/i.test(kind) ? '!win' : /^los[es]$/i.test(kind) ? '!lose' : '';
+    if (!cmd) return false;
+    handle({ id: 'app-' + Date.now(), name: GENERIC ? (HOST || 'Stream') : 'Liebe Sensei', text: cmd, owner: true });
+    return true;
+  };
   if (DEMO) { window.__handle = handle; demo(); }   // demo only: tests can send chat lines with window.__handle({...})
   else if (!KEY) status('Add ?k=YOUR_API_KEY to the URL');
   else { pollSubs(); pollChat(); }
