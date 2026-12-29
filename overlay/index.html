@@ -839,8 +839,9 @@
     setTimeout(() => setSubs(subs + 1), 12000);
   }
 
+  const APP_CMDS = { win: '!win', lose: '!lose', loss: '!lose', end: '!end', end_off: '!end off' };
   window.__onAppMatchResult = kind => {
-    const cmd = /^win$/i.test(kind) ? '!win' : /^los[es]$/i.test(kind) ? '!lose' : '';
+    const cmd = APP_CMDS[String(kind || '').toLowerCase()];
     if (!cmd) return false;
     handle({ id: 'app-' + Date.now(), name: GENERIC ? (HOST || 'Stream') : 'Liebe Sensei', text: cmd, owner: true });
     return true;
