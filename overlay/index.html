@@ -467,7 +467,7 @@
   }
   /* ---------- prediction ---------- */
   // mode: 'winlose' (1 = WIN, 2 = LOSE), 'teams' (Cup: 1 = team A, 2 = team B) or 'mvp' (2–5 players)
-  const pred = { open: false, votes: new Map(), names: new Map(), until: 0, timer: 0, mode: 'winlose', labels: ['WIN', 'LOSE'] };
+  const pred = { open: false, votes: new Map(), names: new Map(), until: 0, timer: 0, mode: 'winlose', labels: ['WIN', 'LOSE'], lastWinners: null };
   const predictors = new Map();
   const clip = s => String(s).trim().slice(0, 22);
   function mvpCommand(arg) {
@@ -671,6 +671,7 @@
     closePred();
     const { w, l, n } = counts();
     let topP = null;
+    const lastW = [];
     if (n > 0) {
       pred.votes.forEach((choice, vid) => {
         if (choice !== won) return;
@@ -679,9 +680,11 @@
         const cur = predictors.get(vid) || { name: vname, pts: 0 };
         cur.name = vname; cur.pts += 1;
         predictors.set(vid, cur);
+        lastW.push(vid);
       });
       predictors.forEach(p => { if (!topP || p.pts > topP.pts) topP = p; });
     }
+    pred.lastWinners = lastW;
     const topTag = topP ? ` · ⭐ ${topP.name} ${topP.pts}pt` : '';
     const chatSaid = w === l ? null : (w > l ? 0 : 1);
     const teams = pred.mode === 'teams', win = won === 0;
@@ -839,12 +842,58 @@
     setTimeout(() => setSubs(subs + 1), 12000);
   }
 
-  const APP_CMDS = { win: '!win', lose: '!lose', loss: '!lose', end: '!end', end_off: '!end off' };
-  window.__onAppMatchResult = kind => {
-    const cmd = APP_CMDS[String(kind || '').toLowerCase()];
-    if (!cmd) return false;
-    handle({ id: 'app-' + Date.now(), name: GENERIC ? (HOST || 'Stream') : 'Liebe Sensei', text: cmd, owner: true });
-    return true;
+  function undoLastAppResult() {
+    if (scene.prev) {
+      store.set('ls_egg', scene.prev[0]); store.set('ls_hatched', scene.prev[1]);
+      scene.last = 0; scene.won = null; scene.prev = null;
+    }
+    if (pred.lastWinners) {
+      pred.lastWinners.forEach(vid => { const p = predictors.get(vid); if (p && p.pts > 0) p.pts -= 1; });
+      pred.lastWinners = null;
+    }
+    closePred(); clearTimeout(predHideT); pred.votes.clear(); hidePred(); sceneHide();
+    pred.mode = 'winlose'; pred.labels = ['WIN', 'LOSE'];
+  }
+  const APP_CMDS = {
+    win: '!win', lose: '!lose', loss: '!lose',
+    end: '!end', end_off: '!end off', start: '!start'
+  };
+  window.__onAppMatchResult = (kind, arg = '') => {
+    const k = String(kind || '').toLowerCase();
+    const cmd = APP_CMDS[k];
+    const ownerName = GENERIC ? (HOST || 'Stream') : 'Liebe Sensei';
+    const sendCmd = t => handle({ id: 'app-' + Date.now(), name: ownerName, text: t, owner: true });
+    if (cmd) { sendCmd(cmd); return true; }
+    if (k === 'undo') { undoLastAppResult(); return true; }
+    if (k === 'break') {
+      cdEnd(false);
+      if (SCENES) {
+        const mins = Math.max(0, Math.round(+arg) || 0);
+        sceneShow('small', 'egg' + eggWins(), 'BREAK ☕', mins ? (mins + ' min-ൽ തിരിച്ചുവരും!') : 'ഇപ്പോ തിരിച്ചുവരും!', 'വെള്ളം കുടിച്ചിട്ട് വരാം · Chat-ൽ നിൽക്കൂ!', eggLeft(), 0);
+      } else toast('☕ BREAK', +arg > 0 ? `Back in ${Math.round(+arg)} min` : 'Back soon!');
+      return true;
+    }
+    if (k === 'predict') { sendCmd(pred.open ? '!close' : '!predict 180'); return true; }
+    if (k === 'review') { sendCmd($('review').classList.contains('on') ? '!review off' : '!review'); return true; }
+    if (k === 'queue_toggle') { sendCmd(playQueue.open ? '!queue close' : '!queue open'); return true; }
+    if (k === 'queue_next') {
+      if (playQueue.players.length) sendCmd('!queue next 4');
+      else if (playQueue.party.length) sendCmd('!queue done');
+      else sendCmd('!queue show');
+      return true;
+    }
+    if (k === 'queue_done') { sendCmd('!queue done'); return true; }
+    if (k === 'cup_predict') {
+      const [a, b] = String(arg || '').split('|||').map(clip).filter(Boolean);
+      if (!a || !b) return false;
+      closePred(); openPred(180, 'teams', [a, b]);
+      return true;
+    }
+    if (k === 'cup_win1' || k === 'cup_win2') {
+      if (pred.mode === 'teams') resolvePred(k === 'cup_win1' ? 0 : 1);
+      return true;
+    }
+    return false;
   };
   if (DEMO) { window.__handle = handle; demo(); }   // demo only: tests can send chat lines with window.__handle({...})
   else if (!KEY) status('Add ?k=YOUR_API_KEY to the URL');
